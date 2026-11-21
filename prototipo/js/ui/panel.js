@@ -111,6 +111,8 @@ export function renderPanel(p, v, ui) {
 
 function calculoTexto(m, v) {
   const bono = v.bonos[m.categoria] || 0;
+  const bh = m.baseHpObjetivo;          // daño por % del HP del objetivo × Daño (p. ej. Explosión de Galaxias)
+  if (bh) return `${Math.round(bh.pct * 100)}% del HP máx. de cada objetivo × <b>${(1 + v.stats.dmg / (bh.porDano || 1000)).toFixed(3)}</b> (por su Daño)`;
   const estimado = m.pct ? Math.round(ESCALADO[m.escala || 'dano'](v.stats) * m.pct * (1 + bono)) : null;
   return [
     estimado !== null ? `≈ <b>${estimado}</b> de daño${(m.golpes || 1) > 1 ? ` × ${m.golpes}` : ''} · escala por ${ESC[m.escala || 'dano']}` : '',

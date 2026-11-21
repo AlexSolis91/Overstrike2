@@ -3,7 +3,7 @@ import { espacios } from '../reliquias.js';
 // Ficha oficial #27 (2026-10-09, ajustada tras la simulación: ~67% de victorias, objetivo 65–75%).
 // Control de Confusión y Posesión con doble personalidad: cada mente que manipula le da
 // Oscuridad; con 3, su lado malvado (Saga Oscuro) toma el control 4 turnos y luego vuelve. Todo su equipo castiga a los confundidos y poseídos. Las dos formas comparten
-// cooldowns. Over: Explosión de Galaxias (empieza y se recarga en 6). Líder: Patriarca del Santuario.
+// cooldowns. Over: Explosión de Galaxias (25% del HP máx. de cada enemigo × Daño, y el total se reparte otra vez; empieza y se recarga en 7). Líder: Patriarca del Santuario.
 
 const sagaOscuro = {
   nombre: 'Saga Oscuro',
@@ -35,9 +35,9 @@ const sagaOscuro = {
     },
     {
       categoria: 'over', nombre: 'Explosión de Galaxias', objetivo: 'todosEnemigos', estilo: 'ranged', color: 0xc084fc,
-      pct: 1.45, escala: 'dano', cd: 6,
-      bonoContra: { efecto: ['confuse', 'possess'], pct: .30 },
-      desc: 'Ataque devastador: 145% a todos los enemigos, +30% contra los que tengan Confusión o Posesión. Cooldown 6 (comparte el de Saga de Géminis).',
+      cd: 7, pct: 1, escala: 'dano', baseHpObjetivo: { pct: .25, porDano: 1000 },
+      desc: 'Ataque devastador a todos los enemigos: a cada uno le causa 25% de su HP máx. (en jefes, su HP de referencia), aumentado por el Daño de Saga (+1% por cada 10 de Daño). Después, todo el daño causado se reparte otra vez al azar entre los enemigos. Cooldown 7 (comparte el de su otra forma).',
+      efectos: [{ cuando: 'final', accion: { tipo: 'danoRepartido', base: 'danoCausado', pct: 1, a: 'propio' } }],
     },
   ],
 };
@@ -81,9 +81,9 @@ export default {
     },
     {
       categoria: 'over', nombre: 'Explosión de Galaxias', objetivo: 'todosEnemigos', estilo: 'ranged', color: 0xfde047,
-      pct: 1.2, escala: 'dano', cd: 6, cdInicial: 6,
-      bonoContra: { efecto: ['confuse', 'possess'], pct: .30 },
-      desc: 'Ataque devastador: 120% a todos los enemigos, +30% contra los que tengan Confusión o Posesión. Empieza con cooldown 6 y se recarga en 6.',
+      cd: 7, cdInicial: 7, pct: 1, escala: 'dano', baseHpObjetivo: { pct: .25, porDano: 1000 },
+      desc: 'Ataque devastador a todos los enemigos: a cada uno le causa 25% de su HP máx. (en jefes, su HP de referencia), aumentado por el Daño de Saga (+1% por cada 10 de Daño). Después, todo el daño causado se reparte otra vez al azar entre los enemigos. Empieza con cooldown 7 y se recarga en 7 (comparte el de su otra forma).',
+      efectos: [{ cuando: 'final', accion: { tipo: 'danoRepartido', base: 'danoCausado', pct: 1, a: 'propio' } }],
     },
   ],
 };

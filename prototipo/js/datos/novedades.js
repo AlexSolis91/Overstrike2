@@ -3,6 +3,12 @@
 // tipo: 'nuevo' (contenido nuevo), 'cambio' (reglas o balance), 'mejora' (interfaz / arreglos)
 export const NOVEDADES = [
   {
+    id: '2026-11-21c', fecha: '21 de noviembre de 2026', titulo: 'Explosión de Galaxias',
+    cambios: [
+      { tipo: 'cambio', texto: '♊ Saga: su Over Explosión de Galaxias ahora causa a cada enemigo 25% de su HP máx. (en jefes, su HP de referencia), aumentado por el Daño de Saga (+1% por cada 10 de Daño), y después reparte otra vez todo el daño causado al azar entre los enemigos. Ya no tiene el +30% contra Confusión o Posesión; empieza y se recarga en 7. Cambia igual en Saga Oscuro.' },
+    ],
+  },
+  {
     id: '2026-11-21b', fecha: '21 de noviembre de 2026', titulo: 'Pain renovado',
     cambios: [
       { tipo: 'cambio', texto: '🌀 Pain cambia su kit. Líder: al inicio de cada ronda limpia 3 debuffs del equipo y se cura 10% por cada uno. Caminos más fuertes: Deva da Reflejar 2 rondas, Asura +50% de daño, Humano disipa todos los buffs enemigos, Preta les quita 5% de HP máx. a los golpeados y Pain lo gana, y Naraka cura 40%.' },

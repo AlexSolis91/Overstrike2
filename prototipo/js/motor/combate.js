@@ -871,6 +871,13 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
   function golpear(a, t, mov, ctx) {
     const sa = stats(a), st = stats(t);
     let d = baseDe(a, mov.escala) * mov.pct * (1 + (a.bonos[mov.categoria] || 0));
+    const bho = mov.baseHpObjetivo;   // base = pct × HP máx. del objetivo (jefes: su HP de referencia) × (1 + Daño final / porDano). P. ej. Explosión de Galaxias
+    if (bho) {
+      // Mega Provocación: el área solo alcanza al tanque, pero el golpe se calcula con el HP de TODOS los enemigos (repartido si hay varios tanques)
+      const tanques = mov.objetivo === 'todosEnemigos' && t.lado !== a.lado && get(t, 'megaTaunt') ? enemigosDe(a).filter(x => get(x, 'megaTaunt')) : null;
+      const hp = tanques ? enemigosDe(a).reduce((s, x) => s + hpPorcentual(x), 0) / tanques.length : hpPorcentual(t);
+      d = bho.pct * hp * (1 + sa.dmg / (bho.porDano || 1000)) * (1 + (a.bonos[mov.categoria] || 0));
+    }
     if (mov.bonoPorHpPerdido) {      // +X% por cada tramo completo de HP perdido del atacante
       const tramos = Math.floor((1 - a.hp / maxHp(a)) / mov.bonoPorHpPerdido.cada + 1e-9);
       d *= 1 + Math.max(0, tramos) * mov.bonoPorHpPerdido.pct;
@@ -1791,6 +1798,7 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
           break;
         case 'danoRepartido': {     // un total de daño por efecto repartido al azar (desigual) entre los enemigos
           const total = (acc.base === 'escudosEquipo' ? aliadosDe(a).reduce((s, x) => s + x.escudo, 0)
+            : acc.base === 'danoCausado' ? (ctx.danoCausado || 0)      // danoCausado: todo el daño (HP + Escudo) que causó el movimiento
             : acc.base === 'hpMaxEnemigos' ? enemigosDe(a).reduce((s, x) => s + hpPorcentual(x), 0)
             : acc.base === 'hpMaxObjetivo' ? (ctx.objetivo ? hpPorcentual(ctx.objetivo) : 0) : 0) * acc.pct;   // hpMaxObjetivo: HP máx. de quien lo provocó (jefes: su HP de referencia)   // hpMaxEnemigos: p. ej. Lava Golem
           if (total < 1) { emitir('sinEfecto', { a: a.uid, texto: 'Sin escudos en el equipo' }); break; }
