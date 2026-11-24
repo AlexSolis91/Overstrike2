@@ -1,4 +1,5 @@
-// Ambiente de un campo especial (Jefe de Raid): fondo propio, nieve que siempre cae y efectos de campo que acompañan a los ataques.
+// Ambiente de un campo especial (Jefe de Raid, Horda): fondo propio (imagen, o video .mp4 en bucle y en silencio), nieve que
+// cae siempre (opcional) y efectos de campo que acompañan a los ataques.
 // Un movimiento pide su efecto con el campo `ambiente` de su ficha: 'ventisca', 'rayos' o 'furia'.
 import { G, burst, shakeScene } from './graficos.js';
 import { sonar } from './audio.js';
@@ -9,7 +10,8 @@ let A = null;
 
 export async function iniciarAmbiente({ fondo, nieve = true }) {
   terminarAmbiente();
-  const stage = G.app.stage, tex = await PIXI.Assets.load(fondo);
+  const stage = G.app.stage, video = /\.(mp4|webm)$/i.test(fondo) ? await cargarVideo(fondo) : null;
+  const tex = video ? PIXI.Texture.from(video) : await PIXI.Assets.load(fondo);
   if (A) terminarAmbiente();
   const atras = new PIXI.Container(), frente = new PIXI.Container();
   frente.eventMode = 'none'; atras.eventMode = 'none';
@@ -28,7 +30,7 @@ export async function iniciarAmbiente({ fondo, nieve = true }) {
   });
   frente.addChild(niebla, destello);
   G.bgLayer.visible = false; G.ambLayer.visible = false;
-  A = { atras, frente, img, velo, niebla, destello, copos, viento: 0, base: 0, w: 0, h: 0, T: 0 };
+  A = { atras, frente, img, velo, niebla, destello, copos, video, tex, viento: 0, base: 0, w: 0, h: 0, T: 0 };
   A.tick = tk => {
     const w = G.app.screen.width, h = G.app.screen.height, dt = tk.deltaTime;
     if (w !== A.w || h !== A.h) {
@@ -61,7 +63,20 @@ export function terminarAmbiente() {
   gsap.killTweensOf(a); gsap.killTweensOf(a.niebla); gsap.killTweensOf(a.destello);
   G.app.ticker.remove(a.tick);
   a.atras.destroy({ children: true }); a.frente.destroy({ children: true });
+  if (a.video) { a.video.pause(); a.video.removeAttribute('src'); a.video.load(); a.tex.destroy(true); }
   G.bgLayer.visible = true; G.ambLayer.visible = true;
+}
+
+// Video de fondo: en silencio y en bucle (así el navegador lo deja reproducirse solo); espera a tener su primer cuadro
+function cargarVideo(src) {
+  const v = document.createElement('video');
+  Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto' });
+  v.setAttribute('playsinline', ''); v.src = src;
+  return new Promise(ok => {
+    const listo = () => { v.play().catch(() => {}); ok(v); };
+    if (v.readyState >= 2) listo();
+    else { v.addEventListener('loadeddata', listo, { once: true }); v.addEventListener('error', listo, { once: true }); }
+  });
 }
 
 // La nieve se acelera hasta volverse tormenta y luego vuelve a la calma (o a la base, si ya empezó la furia)

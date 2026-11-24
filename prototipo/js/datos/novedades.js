@@ -3,6 +3,12 @@
 // tipo: 'nuevo' (contenido nuevo), 'cambio' (reglas o balance), 'mejora' (interfaz / arreglos)
 export const NOVEDADES = [
   {
+    id: '2026-11-24', fecha: '24 de noviembre de 2026', titulo: 'Campo de la Horda',
+    cambios: [
+      { tipo: 'mejora', texto: '🔥 Horda de Orcos: las batallas ahora se pelean sobre un campo de brasas en movimiento.' },
+    ],
+  },
+  {
     id: '2026-11-21c', fecha: '21 de noviembre de 2026', titulo: 'Explosión de Galaxias',
     cambios: [
       { tipo: 'cambio', texto: '♊ Saga: su Over Explosión de Galaxias ahora causa a cada enemigo 25% de su HP máx. (en jefes, su HP de referencia), aumentado por el Daño de Saga (+1% por cada 10 de Daño), y después reparte otra vez todo el daño causado al azar entre los enemigos. Ya no tiene el +30% contra Confusión o Posesión; empieza y se recarga en 7. Cambia igual en Saga Oscuro.' },

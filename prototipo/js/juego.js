@@ -106,6 +106,7 @@ async function iniciarPartida(eqJ, eqR, opciones = null) {
   if (!ui.pruebas) $('#test-panel').classList.add('hidden');
   vistas = {}; cartas = {};
   if (ui.raid) await iniciarAmbiente({ fondo: ui.raid.fondo });
+  else if (HORDAS[ui.horda?.horda]?.fondo) await iniciarAmbiente({ fondo: HORDAS[ui.horda.horda].fondo, nieve: false });
   document.body.classList.toggle('en-raid', !!ui.raid);
   for (const p of P) crearCarta(p);
   G.alTick = [(dt, T) => { for (const c of Object.values(cartas)) c.tick(dt, T, ui); }];

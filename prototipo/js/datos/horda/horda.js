@@ -5,6 +5,7 @@ import { ORCOS, FURIA } from './orcos.js';
 export const HORDAS = {
   orcos: {
     nombre: 'Horda de Orcos', lote: 'orcos', enemigos: ORCOS,
+    fondo: 'assets/fondos/horda-orcos.mp4',                                    // fondo de sus batallas (video en bucle)
     basicos: ['orco', 'arquero-orco', 'escudero-orco'],                       // oleadas 1–4
     medios: ['chaman-orco', 'domador-de-lobos', 'brujo-orco', 'portaestandarte-orco'],   // desde la 6
     elite: ['asesino-orco', 'alto-orco'],                                     // desde la 11
