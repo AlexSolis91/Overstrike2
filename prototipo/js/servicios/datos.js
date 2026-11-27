@@ -1,9 +1,16 @@
 // Datos del jugador en el servidor: colección, inventario, sobres y todas las acciones (que valida el servidor).
 import { supabase } from './supabase.js';
 
+// Si la sesión venció sin renovarse (pestaña dormida, celular en reposo…), la llamada sale sin cuenta y el servidor la
+// rechaza sin hacer nada: se renueva la sesión y se repite una vez.
+const sesionVencida = e => /JWT expired|permission denied for function/i.test(e?.message || '');
 async function q(fn) {
   const sb = await supabase();
-  const { data, error } = await fn(sb);
+  let { data, error } = await fn(sb);
+  if (error && sesionVencida(error)) {
+    const r = await sb.auth.refreshSession().catch(() => null);
+    if (r?.data?.session) ({ data, error } = await fn(sb));
+  }
   if (error) throw error;
   return data;
 }
@@ -151,6 +158,7 @@ export const esErrorConexion = e => /fetch|NetworkError|Load failed|import|JWT/i
 export function mensajeError(e) {
   const m = String(e?.message || e || '');
   if (/Failed to fetch|NetworkError|Load failed|import/i.test(m)) return 'No hay conexión con el servidor. Revisa tu internet.';
+  if (/permission denied for function/i.test(m)) return 'Se cerró tu sesión. Vuelve a iniciar sesión e inténtalo de nuevo.';
   if (/JWT|not authenticated|Inicia sesión/i.test(m)) return 'Inicia sesión primero.';
   return m || 'Ocurrió un error. Intenta de nuevo.';
 }
