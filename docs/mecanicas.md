@@ -959,3 +959,12 @@ Datos en `js/datos/reliquias.js`; servidor en `docs/sql/005_reliquias.sql` (+ `d
 - **Pasiva `bombasPorHpFaltante { cada, pct }`**: las Bombas que coloca hacen +pct de daño por cada `cada` de HP que le falte al colocarlas (el valor queda fijo). P. ej. Goku Black: +10% por cada 10%.
 - **Condición `algunGolpeadoTenia`** ahora acepta una lista (cualquiera de esos efectos antes de ser golpeado).
 - **Acción `quitarTransformacion`**: devuelve al objetivo a su **forma original**, aunque la forma sea permanente o parte de una cadena (Goku → SSJ → SSJ3 vuelve a Goku). Conserva buffs, debuffs, escudos y cooldowns; cambia los efectos permanentes de la pasiva por los de la forma original. Puede volver a transformarse si cumple su condición. Nunca a jefes. P. ej. Guadaña Divina.
+
+## Piezas nuevas (2026-12-02, Ragnar Lothbrok)
+
+- **Líder `alDanoDoT { tipos, accion }`**: cada vez que uno de esos DoT daña a un enemigo (lo aplicara quien lo aplicara), el líder vivo ejecuta la acción. Sin límite. P. ej. Estratega de Odín.
+- **Destino `aliadoAzarConCooldown`**: un miembro vivo del equipo al azar (incluido el propio) con algún movimiento en recarga.
+- **Pasiva `revivirSiMuereAliado { hp, turnoExtra }`**: si el portador está muerto y cae un aliado (no invocaciones ni esclavos de Frostmourne), revive al instante con `hp` × su HP máx. Sin límite de veces, también si era el último aliado vivo. Con `turnoExtra`, juega un turno adicional al terminar el turno en curso.
+- **Condición `hemorragiasMin`** (efectos `final`): el movimiento convirtió al menos N Sangrados en Hemorragia.
+- **Acción `eliminarSiHp { hpMenor, texto }`**: elimina al objetivo golpeado si le queda menos de ese % de HP, sin importar Escudo, inmortalidad ni último aliento (puede revivir después). Nunca a jefes ni mini-jefes. Un golpe esquivado o bloqueado no elimina.
+- **`usarMovimiento` con `veces` y `soloContra`**: un movimiento de golpes al azar se ejecuta como uno solo con `veces` × golpes, y cada golpe elige entre los enemigos que tienen alguno de esos efectos en ese momento. Si nadie lo tiene, no se ejecuta. No lo puede usar si el movimiento está silenciado.

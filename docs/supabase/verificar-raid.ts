@@ -1742,6 +1742,8 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
     // líder "acumulaPorDoT": cada daño de ese DoT a un enemigo suma al bono del equipo (sin tope; se pierde si el líder muere)
     for (const l of P) { const ac = l.lider?.acumulaPorDoT;
       if (ac && l.esLider && !l.muerto && t.lado !== l.lado && ac.tipo === tipo) l.acumLider = (l.acumLider || 0) + ac.valor; }
+    // líder "alDanoDoT { tipos, accion }": cada vez que uno de esos DoT daña a un enemigo (lo aplicara quien lo aplicara), el líder ejecuta la acción (p. ej. Ragnar)
+    for (const l of P) if (l.lider?.alDanoDoT && l.esLider && !l.muerto && t.lado !== l.lado && l.lider.alDanoDoT.tipos.includes(tipo)) ejecutarAccion(l, l.lider.alDanoDoT.accion, { objetivo: t });
   }
 
   // Robar HP: ignora Armadura y Escudo, no le afectan reducciones; cura al ladrón (lo que exceda su HP máx. se pierde).
@@ -1847,6 +1849,15 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
     if (t.forma?.hastaMorir) revertir(t);            // forma "hastaMorir": al caer vuelve a su forma base (p. ej. Dark Wukong → Wukong)
     t.muerto = true; t.hp = 0; t.escudo = 0; t.estados = [];
     emitir('muerte', { a: t.uid, invocaciones, lider: t.esLider && !!t.lider }, t);
+    // pasiva "revivirSiMuereAliado { hp, turnoExtra }": si está muerto y cae un aliado, vuelve al instante (sin límite; también si era el último vivo). P. ej. Ragnar
+    if (!t.convertido) for (const x of P) {
+      const ra = x.pasiva?.revivirSiMuereAliado;
+      if (!ra || x === t || x.lado !== t.lado || !x.muerto || x.noRevivir) continue;
+      revivir(x, ra.hp);
+      if (x.muerto) continue;
+      emitir('pasiva', { id: x.uid, nombre: x.pasiva.nombre });
+      if (ra.turnoExtra) ejecutarAccion(x, { tipo: 'turnoExtra', a: 'propio' }, {});
+    }
     // gatillo "alQuedarSolo": si con esta muerte cayeron todos sus aliados y él sigue vivo (una vez por partida). Va como reacción,
     // dentro de la acción en curso (nunca después de calcular el turno siguiente)
     for (const x of P) if (x.lado === t.lado && x !== t && !x.muerto && !x.quedoSolo && x.pasiva
@@ -2188,6 +2199,7 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
     if (spec === 'otrosEnemigos') return enemigosDe(a).filter(x => x !== ctx.objetivo);
     if (spec === 'otroEnemigoAzar') { const l = enemigosDe(a).filter(x => x !== ctx.objetivo); return l.length ? [rng.elegir(l)] : []; }
     if (spec === 'todosAliados') return aliadosDe(a);
+    if (spec === 'aliadoAzarConCooldown') { const l = aliadosDe(a).filter(x => CATEGORIAS.some(c => x.cds[c] > 0)); return l.length ? [rng.elegir(l)] : []; }   // incluye al propio
     if (spec.enemigosCon) return enemigosDe(a).filter(x => x !== ctx.objetivo && [].concat(spec.enemigosCon).some(id => get(x, id)));
     if (spec.aliadosDistintos) return rng.barajar(aliadosDe(a)).slice(0, spec.aliadosDistintos);
     if (spec === 'sobrevivientes') return (ctx.sobrevivientes || []).filter(x => !x.muerto);
@@ -2225,8 +2237,9 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
           for (let i = 0; i < (acc.veces || 1); i++) {
             if (!acc.idAzar) {
               const antes = (acc.alAcertar || acc.megaProb || acc.alFallar) && new Set(t.estados);
-              const megaAntes = !!get(t, acc.id)?.mega;
+              const megaAntes = !!get(t, acc.id)?.mega, hemoAntes = !!get(t, 'hemo');
               intentarEfecto(a, t, acc);
+              if (acc.id === 'bleed' && !hemoAntes && get(t, 'hemo') && ctx.acumMov) ctx.acumMov.hemorragias = (ctx.acumMov.hemorragias || 0) + 1;   // condición hemorragiasMin
               const nuevo = antes && t.estados.find(e => e.id === acc.id && !antes.has(e));
               // alFallar: acción si el efecto NO quedó puesto (falló la probabilidad, lo resistió o es inmune); con mega, si no quedó en Mega
               if (acc.alFallar && !(acc.mega ? !megaAntes && get(t, acc.id)?.mega : nuevo)) ejecutarAccion(a, acc.alFallar, { ...ctx, objetivo: t });
@@ -2342,6 +2355,12 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
           comprobarFin();
           break;
         }
+        case 'eliminarSiHp':           // elimina al instante al objetivo si le queda menos de ese % de HP, igual que "ejecutar". Nunca a jefes ni mini-jefes
+          if (t.jefe || t.barra || t.hp >= acc.hpMenor * maxHp(t)) break;
+          emitir('bonoVisible', { a: t.uid, texto: acc.texto || '☠️ ¡Ejecutado!' }, t);
+          t.ultimoDanoDe = a; t.hp = 0;
+          morir(t, a, true);
+          break;
         case 'marcar': {               // pone una marca (tipo marca: sin tirada, no se limpia ni disipa) con dueño; si ya la tiene de él, renueva
           if (acc.prob != null && rng() >= acc.prob) break;
           if (t.muerto) break;
@@ -2582,7 +2601,10 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
           const usar = d => {
             if (!mov || a.muerto || !d || d.muerto || movBloqueado(a, mov.categoria)) return;
             if (acc.gastaCooldown) a.cds[mov.categoria] = cdDe(a, mov.cd || 0);     // gastaCooldown: entra en cooldown como si lo hubiera usado
-            ejecutarMovimiento(a, mov, d, { reaccion: true, contraataque: !!acc.contraataque });
+            // soloContra + veces: un movimiento de golpes al azar, repetido, que solo elige enemigos con alguno de esos efectos (p. ej. Águila de Sangre)
+            if (acc.soloContra && !enemigosDe(a).some(x => acc.soloContra.some(id => get(x, id)))) return;
+            const usado = acc.soloContra || acc.veces ? { ...mov, golpes: (mov.golpes || 1) * (acc.veces || 1), soloContra: acc.soloContra } : mov;
+            ejecutarMovimiento(a, usado, d, { reaccion: true, contraataque: !!acc.contraataque });
           };
           // despues: espera a que termine el movimiento en curso; si su objetivo cayó, va a otro enemigo al azar
           if (acc.despues) reacciones.push(() => usar(t.muerto ? rng.elegir(enemigosDe(a)) : t));
@@ -2690,6 +2712,7 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
     if (cond.objetivoConBuff) return !!ctx.objetivo && tieneBuff(ctx.objetivo);
     if (cond.objetivoConDebuff) return !!ctx.objetivo && ctx.objetivo.estados.some(e => EFECTOS[e.id]?.tipo === 'debuff');   // algún debuff activo
     if (cond.criticosMin) return (ctx.criticos || 0) >= cond.criticosMin;   // (efectos 'final') golpes críticos del movimiento a enemigos
+    if (cond.hemorragiasMin) return (ctx.hemorragias || 0) >= cond.hemorragiasMin;   // (efectos 'final') Sangrados que este movimiento convirtió en Hemorragia
     if (cond.equipo) return !!ctx.ejecutor && tieneEquipo(ctx.ejecutor, cond.equipo);
     if (cond.enemigosCon) { const { efectos, min = 1 } = cond.enemigosCon; return !!ctx.ejecutor && enemigosDe(ctx.ejecutor).filter(x => [].concat(efectos).some(id => get(x, id))).length >= min; }      // algún golpe del movimiento rompió una capa de Mega Congelación
     if (cond.cargasConsumidasMin) return (ctx.cargas || 0) >= cond.cargasConsumidasMin;
@@ -3043,8 +3066,9 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
     }
     // 'azar': cada golpe va a un enemigo al azar (puede repetir; ignora Provocación)
     // entre: N → primero elige hasta N enemigos distintos y reparte los golpes al azar entre ellos (p. ej. Lazo Divino)
+    const candAzar = () => enemigosDe(a).filter(x => !mov.soloContra || mov.soloContra.some(id => get(x, id)));   // soloContra: cada golpe revisa quién tiene el efecto en ese momento
     const grupoAzar = mov.objetivo === 'azar' && mov.entre ? rng.barajar(enemigosDe(a)).slice(0, mov.entre) : null;
-    const azar = mov.objetivo === 'azar' ? Array.from({ length: mov.golpes || 1 }, () => rng.elegir(grupoAzar || enemigosDe(a))).filter(Boolean) : null;
+    const azar = mov.objetivo === 'azar' ? Array.from({ length: mov.golpes || 1 }, () => rng.elegir(grupoAzar || candAzar())).filter(Boolean) : null;
     const objetivos = azar ? azar : mov.objetivo === 'todosEnemigos' ? sinEsquiva(enemigosDe(a))
       : mov.objetivo === 'todosAliados' ? aliadosDe(a)
         : mov.objetivo === 'propio' ? [a] : [objetivo].filter(Boolean);
@@ -3087,7 +3111,8 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
       if (mov.invocar) invocar(a, mov.invocar);
       else if (mov.desatar) desatar(a, mov);
       else if (azar) azar.forEach((t, i) => {
-        if (t.muerto) t = rng.elegir((grupoAzar || []).filter(x => !x.muerto)) || rng.elegir(enemigosDe(a));   // si el elegido ya cayó, el golpe va a otro enemigo vivo (del grupo, si hay)
+        if (mov.soloContra) { t = rng.elegir(candAzar()); if (t) { azar[i] = t; vivosAlEmpezar.add(t); } }
+        else if (t.muerto) t = rng.elegir((grupoAzar || []).filter(x => !x.muerto)) || rng.elegir(enemigosDe(a));   // si el elegido ya cayó, el golpe va a otro enemigo vivo (del grupo, si hay)
         if (!t || a.muerto) return;
         // recorreCiclo: el golpe i usa la fase i del ciclo (su bono de daño y sus efectos), sin cambiar la fase activa
         const f = mov.recorreCiclo ? a.pasiva?.ciclo?.fases?.[i % a.pasiva.ciclo.fases.length] || null : undefined;
@@ -3124,7 +3149,7 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
       const sobrevivientes = [...new Set(objetivos)].filter(t => !t.muerto && t.lado !== a.lado);
       const eliminados = [...new Set(objetivos)].filter(t => t.muerto && t.lado !== a.lado && vivosAlEmpezar.has(t)).length;
       const final = {
-        ejecutor: a, sobrevivientes, eliminados, objetivo: principal, danoCausado: c.acum.dano, golpeadosTenian: c.acum.tenian, ultimoCritico: !!c.acum.ultimoCritico, movId: miMovId, rompioMega: !!c.acum.rompioMega, criticos: c.acum.criticos || 0, disipados: c.acum.disipados || 0, invocaciones: invocacionesAntes, esMovimiento: true, categoriaMov: mov.categoria,
+        ejecutor: a, sobrevivientes, eliminados, objetivo: principal, danoCausado: c.acum.dano, golpeadosTenian: c.acum.tenian, ultimoCritico: !!c.acum.ultimoCritico, movId: miMovId, rompioMega: !!c.acum.rompioMega, criticos: c.acum.criticos || 0, hemorragias: c.acum.hemorragias || 0, disipados: c.acum.disipados || 0, invocaciones: invocacionesAntes, esMovimiento: true, categoriaMov: mov.categoria,
         estadoDe: id => (principal && !principal.muerto && get(principal, id)) || previos.find(e => e.id === id),
         debuffsPrevios: previos.filter(e => EFECTOS[e.id]?.tipo === 'debuff'),
       };
@@ -9481,6 +9506,65 @@ __e.default = {
 
 return __e; })();
 
+__m["datos/personajes/ragnar-lothbrok.js"] = (() => { const __e: any = {};
+const { espacios } = __m["datos/reliquias.js"];
+
+// Ficha oficial del usuario (2026-12-02). Ragnar Lothbrok (Vikings), padre de Bjorn. Daño con Sangrado: busca convertirlo en
+// Hemorragia (Contraataque, turno extra), remata con el Águila de Sangre y vuelve de la muerte cuando cae un aliado.
+__e.default = {
+  id: 'ragnar-lothbrok',
+  franquicia: 'Vikings', grupos: ['reyes', 'guerreros'],   // campaña: temas de las etapas
+  nombre: 'Ragnar Lothbrok',
+  rol: 'Daño', rolSecundario: 'DoTer',
+  sobres: ['bloodline'],
+  emoji: '🪓', color: '#14b8a6', imagen: 'assets/personajes/ragnar-lothbrok.webp',
+  base: { hp: 720, dmg: 75, spd: 106 },
+  slots: espacios('obsidiana', 'pechera', 'anilloCobre'),
+
+  lider: {
+    nombre: 'Estratega de Odín',
+    desc: 'Cada vez que un Sangrado o una Hemorragia hace daño a un enemigo, baja en 1 el cooldown de un movimiento al azar de Ragnar o de un aliado al azar.',
+    alDanoDoT: { tipos: ['bleed', 'hemo'], accion: { tipo: 'reducirCooldown', cantidad: 1, azar: true, a: 'aliadoAzarConCooldown' } },
+  },
+  pasiva: {
+    nombre: 'Leyenda Vikinga',
+    desc: 'Si un aliado muere cuando Ragnar está muerto, Ragnar revive con 50% de su HP máx. y gana un turno adicional (sin límite de veces).',
+    revivirSiMuereAliado: { hp: .50, turnoExtra: true },
+  },
+  movimientos: [
+    {
+      categoria: 'basico', nombre: 'Furia Pagana', objetivo: 'enemigo', estilo: 'melee', color: 0x14b8a6,
+      pct: .85, escala: 'dano', cd: 0,
+      desc: 'Causa 85% con 30% de probabilidad de Sangrado. Si con este ataque el Sangrado se convierte en Hemorragia, Ragnar gana Contraataque (2 rondas).',
+      efectos: [
+        { accion: { tipo: 'efecto', id: 'bleed', prob: .30 } },
+        { cuando: 'final', condicion: { hemorragiasMin: 1 }, accion: { tipo: 'efecto', id: 'counter', dur: 2, a: 'propio' } },
+      ],
+    },
+    {
+      categoria: 'especial', nombre: 'Tormenta del Norte', objetivo: 'azar', estilo: 'melee', color: 0x2dd4bf,
+      pct: .35, golpes: 4, escala: 'dano', cd: 3,
+      desc: 'Golpea 4 veces (35% cada golpe) a enemigos al azar; cada golpe tiene 25% de probabilidad de Sangrado. Si algún Sangrado se convierte en Hemorragia, Ragnar gana un turno extra (máximo 1 por uso).',
+      efectos: [
+        { accion: { tipo: 'efecto', id: 'bleed', prob: .25 } },
+        { cuando: 'final', condicion: { hemorragiasMin: 1 }, accion: { tipo: 'turnoExtra', a: 'propio' } },
+      ],
+    },
+    {
+      categoria: 'over', nombre: 'Águila de Sangre', objetivo: 'enemigo', estilo: 'melee', color: 0xb91c1c,
+      pct: 1.80, escala: 'dano', cd: 10, cdInicial: 10,
+      desc: 'Causa 180%. Si el enemigo (excepto jefes y mini-jefes) queda con menos del 50% de su HP, lo elimina al instante. Si no muere, Ragnar ejecuta 3 veces Tormenta del Norte solo contra enemigos con Sangrado o Hemorragia.',
+      efectos: [
+        { accion: { tipo: 'eliminarSiHp', hpMenor: .50, texto: '🦅 ¡Águila de Sangre!' } },
+        { cuando: 'final', condicion: { objetivoVivo: true }, accion: { tipo: 'usarMovimiento', categoria: 'especial', veces: 3, soloContra: ['bleed', 'hemo'], a: 'propio' } },
+      ],
+    },
+  ],
+};
+
+
+return __e; })();
+
 __m["datos/personajes/index.js"] = (() => { const __e: any = {};
 // Registro de personajes. Cada ficha oficial nueva se agrega aquí y aparece sola en la construcción de equipos.
 const madara = __m["datos/personajes/madara-uchiha.js"].default;
@@ -9571,8 +9655,9 @@ const garou = __m["datos/personajes/garou.js"].default;
 const blast = __m["datos/personajes/blast.js"].default;
 const tirion = __m["datos/personajes/tirion-fordring.js"].default;
 const gokuBlack = __m["datos/personajes/goku-black.js"].default;
+const ragnar = __m["datos/personajes/ragnar-lothbrok.js"].default;
 
-const OFICIALES = [madara, rengoku, alexstrasza, sunJinWoo, shaka, goku, vegeta, batman, joker, reptile, subZero, scorpion, aldebaran, rhaenys, thor, loki, lichKing, jaina, doom, kratos, daenerys, wukong, naruto, sasuke, skeletor, heMan, saga, camus, milo, itachi, pain, gilgamesh, ozymandias, minato, antares, baran, orochimaru, ghostRider, venom, spiderMan, carnage, gaara, sasori, obito, deidara, broly, gohan, trunks, hashirama, tobirama, pinguino, natsu, kyo, iori, sillad, rakan, muzan, poisonIvy, ermac, shinobu, mrFreeze, baruka, bjorn, aokiji, doomsday, escanor, meliodas, marik, yorichi, tengen, yoda, capitanAmerica, nezuko, jonSnow, superman, satoruGojo, sukuna, anakin, obiWan, luke, padme, thestalos, darkseid, saitama, garou, blast, tirion, gokuBlack];
+const OFICIALES = [madara, rengoku, alexstrasza, sunJinWoo, shaka, goku, vegeta, batman, joker, reptile, subZero, scorpion, aldebaran, rhaenys, thor, loki, lichKing, jaina, doom, kratos, daenerys, wukong, naruto, sasuke, skeletor, heMan, saga, camus, milo, itachi, pain, gilgamesh, ozymandias, minato, antares, baran, orochimaru, ghostRider, venom, spiderMan, carnage, gaara, sasori, obito, deidara, broly, gohan, trunks, hashirama, tobirama, pinguino, natsu, kyo, iori, sillad, rakan, muzan, poisonIvy, ermac, shinobu, mrFreeze, baruka, bjorn, aokiji, doomsday, escanor, meliodas, marik, yorichi, tengen, yoda, capitanAmerica, nezuko, jonSnow, superman, satoruGojo, sukuna, anakin, obiWan, luke, padme, thestalos, darkseid, saitama, garou, blast, tirion, gokuBlack, ragnar];
 const porId = id => OFICIALES.find(p => p.id === id);
 
 __e["OFICIALES"] = OFICIALES;
@@ -9654,7 +9739,7 @@ const COFRES_RAID = [
 const nombreCofre = n => COFRES_RAID[n - 1]?.nombre || `Cofre ${n}`;
 const imgCofre = (n, clase = '') => COFRES_RAID[n - 1]?.imagen ? `<img class="${clase}" src="${COFRES_RAID[n - 1].imagen}" alt="">` : `<span class="${clase} sin">🧰</span>`;
 
-const REGLAS_RAID = 33;
+const REGLAS_RAID = 34;
 // La Hemorragia crece 10 veces más lento contra un jefe: +0.1 puntos por golpe en vez de +1
 const CRECE_HEMO_RAID = .1;
 // Cuánto pega el jefe en cada dificultad (dmg), Polvo Estelar que da un cofre si sale (estelar) y cuánta Resistencia gana sobre la suya (res: +25 puntos por nivel;

@@ -3,6 +3,12 @@
 // tipo: 'nuevo' (contenido nuevo), 'cambio' (reglas o balance), 'mejora' (interfaz / arreglos)
 export const NOVEDADES = [
   {
+    id: '2026-12-02', fecha: '2 de diciembre de 2026', titulo: 'Ragnar Lothbrok',
+    cambios: [
+      { tipo: 'nuevo', texto: '🪓 Nuevo campeón: Ragnar Lothbrok (Daño · DoTer), en el sobre Bloodline Awakening. Hace sangrar a sus enemigos, revive si cae un aliado mientras él está muerto y remata con el Águila de Sangre a quien quede con menos del 50% de HP.' },
+    ],
+  },
+  {
     id: '2026-11-24', fecha: '24 de noviembre de 2026', titulo: 'Campo de la Horda',
     cambios: [
       { tipo: 'mejora', texto: '🔥 Horda de Orcos: las batallas ahora se pelean sobre un campo de brasas en movimiento.' },
