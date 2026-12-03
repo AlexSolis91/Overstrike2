@@ -854,6 +854,9 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
   // pasiva "intocable" (p. ej. Yoda): no recibe daño de ningún tipo mientras viva algún aliado suyo
   const inmuneCon = t => !!t.pasiva?.inmuneCon && !t.muerto && t.pasiva.inmuneCon.every(id => get(t, id));   // pasiva: inmune a daño y debuffs mientras tenga esos efectos (p. ej. Luke)
   const intocable = t => (!!t.pasiva?.intocable && !t.muerto && aliadosDe(t).some(x => x !== t)) || inmuneCon(t);
+  // pasiva "inmuneGolpes": no recibe daño de golpes de movimientos de un objetivo ni multigolpe (los de área, DoT y daño por efecto sí),
+  // mientras viva algún aliado suyo. Los efectos de esos golpes sí le entran. P. ej. Nakime
+  const inmuneGolpe = (t, mov) => !!t.pasiva?.inmuneGolpes && !t.muerto && mov.objetivo !== 'todosEnemigos' && !mov.area && aliadosDe(t).some(x => x !== t);
   function repartir(t, d, pen) {
     if (intocable(t)) { emitir('inmune', { a: t.uid, texto: 'Intocable' }); return { aHp: 0, aEsc: 0 }; }
     let aHp = d * Math.min(pen, 1), aEsc = d - aHp;
@@ -978,6 +981,8 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
     if (get(t, 'weaken')) d *= 1 + DEBUFFS.debilitar;
     if (get(t, 'expuesto')) d *= 1 + DEBUFFS.expuesto;
     d *= 1 - reduccion(t, 'golpe');
+    const sinDano = inmuneGolpe(t, mov);
+    if (sinDano) { d = 0; emitir('inmune', { a: t.uid, texto: 'Inmune' }); }
     // pasiva "absorbeCriticos": un aliado de t recibe el 100% de un golpe crítico en su lugar, con su propia Armadura, y gana un bono permanente
     const abs = critico && t.lado !== a.lado && aliadosDe(t).find(x => x !== t && !x.muerto && x.pasiva?.absorbeCriticos && !conControl(x));
     if (abs && d > 0) {
@@ -1758,7 +1763,7 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
           break;
         }
         case 'eliminarSiHp':           // elimina al instante al objetivo si le queda menos de ese % de HP, igual que "ejecutar". Nunca a jefes ni mini-jefes
-          if (t.jefe || t.barra || t.hp >= acc.hpMenor * maxHp(t)) break;
+          if (t.jefe || t.barra || t.hp >= acc.hpMenor * maxHp(t) || (ctx.mov && inmuneGolpe(t, ctx.mov))) break;
           emitir('bonoVisible', { a: t.uid, texto: acc.texto || '☠️ ¡Ejecutado!' }, t);
           t.ultimoDanoDe = a; t.hp = 0;
           morir(t, a, true);
@@ -1956,6 +1961,72 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
         case 'danoPorDebuffs': {       // p. ej. Apocalipsis: 10% del HP máx. por Congelación (o Mega) y por Posesión; ignora Armadura
           const n = acc.efectos.filter(id => ctx.teniaAntes?.has(id)).length;
           if (n) danoEfecto(a, t, n * acc.pct * hpPorcentual(t), acc.color, { sinArmadura: true });
+          break;
+        }
+        case 'pasarDebuffs': {               // limpia TODOS los debuffs del equipo y pone cada uno (misma intensidad y duración) a un enemigo al azar, sin tirada; respeta inmunidades
+          const lista = [];
+          for (const x of aliadosDe(a)) {
+            const deb = x.estados.filter(e => EFECTOS[e.id]?.tipo === 'debuff' && !e.inextinguible && !e.permanente);
+            if (!deb.length) continue;
+            x.estados = x.estados.filter(e => !deb.includes(e));
+            emitir('limpieza', { de: a.uid, a: x.uid, n: deb.length }, x);
+            lista.push(...deb);
+          }
+          for (const e of lista) { const d = rng.elegir(enemigosDe(a)); if (d) aplicarEfecto(a, d, { ...copiaDe(e), valor: e.valor, copiaLider: true }); }
+          break;
+        }
+        case 'repartirBuffs': {              // quita TODOS los buffs disipables del equipo enemigo y da cada uno a un aliado al azar
+          const lista = [];
+          for (const x of enemigosDe(a)) {
+            const buf = x.estados.filter(e => EFECTOS[e.id]?.tipo === 'buff' && !EFECTOS[e.id].noDisipable && !e.permanente && e.id !== 'summon');
+            if (!buf.length) continue;
+            for (const e of buf) quitar(x, e);
+            emitir('disipar', { de: a.uid, a: x.uid, n: buf.length }, x);
+            lista.push(...buf);
+          }
+          for (const e of lista) {
+            const para = rng.elegir(aliadosDe(a)), mio = para && get(para, e.id);
+            if (!para) break;
+            if (get(para, 'blockBuffs')) { emitir('sinEfecto', { a: para.uid, texto: '🚫 Buffs bloqueados' }); continue; }
+            if (e.id === 'stealth' && get(para, 'taunt')) continue;                       // Provocación y Sigilo no conviven
+            if (e.id === 'taunt' && get(para, 'stealth')) quitar(para, get(para, 'stealth'));
+            if (mio) {
+              if (!mio.permanente) mio.dur = Math.max(mio.dur ?? 0, e.dur ?? 0);
+              if (e.valor) mio.valor = e.id === 'shield' ? (mio.valor || 0) + e.valor : Math.max(mio.valor || 0, e.valor);
+            } else para.estados.push({ ...e, nuevo: true, fuente: a.uid });
+            emitir('extension', { a: para.uid, texto: `🪄 ${EFECTOS[e.id].nombre}` }, para);
+          }
+          break;
+        }
+        case 'intercambiarHp': {             // cada aliado cambia su % de HP con el enemigo de su misma posición (si vive). No es daño ni curación: nadie muere ni revive
+          // jefes y mini-jefes: no cambian; cada uno cura a todo el equipo curaJefe × su HP de referencia
+          const jefes = enemigosDe(a).filter(x => x.jefe || x.barra);
+          for (const x of aliadosDe(a)) {
+            const y = enemigosDe(a).find(e => e.pos === x.pos && !jefes.includes(e));
+            if (!y) continue;
+            const fx = x.hp / maxHp(x), fy = y.hp / maxHp(y);
+            x.hp = Math.min(1, fy) * maxHp(x); y.hp = Math.min(1, fx) * maxHp(y);
+            emitir('bonoVisible', { a: x.uid, texto: `🔄 ${Math.round(fx * 100)}% → ${Math.round(fy * 100)}%` }, x, y);
+            emitir('bonoVisible', { a: y.uid, texto: `🔄 ${Math.round(fy * 100)}% → ${Math.round(fx * 100)}%` }, x, y);
+          }
+          for (const j of jefes) for (const x of aliadosDe(a)) curar(a, x, hpPorcentual(j) * acc.curaJefe);
+          break;
+        }
+        case 'atacarSuEquipo': {             // el objetivo lanza contra sí mismo o su equipo un ataque al azar de los que tiene listos (entra en cooldown). No jefes ni mini-jefes
+          if (t.jefe || t.barra || t.lado === a.lado) break;
+          reacciones.push(() => {            // espera a que termine el movimiento en curso
+            if (t.muerto || conControl(t) || comprobarFin()) return;
+            const listos = opciones(t).filter(o => o.disponible).map(o => t.movimientos.find(m => m.categoria === o.categoria))
+              .filter(m => (m.pct || m.baseHpObjetivo) && ['enemigo', 'azar', 'todosEnemigos'].includes(m.objetivo));
+            const m = rng.elegir(listos);
+            if (!m) return;
+            emitir('bonoVisible', { a: t.uid, texto: acc.texto || '🌀 ¡Ataca a los suyos!' }, t);
+            t.cds[m.categoria] = cdDe(t, m.cd || 0);
+            // solo conserva los efectos que caen sobre quien golpea: lo demás beneficiaría a t o dañaría al equipo contrario
+            const local = x => (!x.a || x.a === 'objetivo') && (x.acciones || []).every(local);
+            const usado = { ...m, efectos: (m.efectos || []).filter(ef => local(ef.accion)), salta: null, rebota: null, golpeExtraContra: null, sobrante: null, entre: null, soloContra: null };
+            ejecutarMovimiento(t, usado, m.objetivo === 'enemigo' ? rng.elegir(aliadosDe(t)) : null, { forzado: true, contraSuEquipo: true });
+          });
           break;
         }
         case 'transferirBuffs': {            // quita TODOS los buffs disipables del objetivo y se los da al aliado del ejecutor en su misma posición
@@ -2283,7 +2354,7 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
         emitir('invocacionAtaca', { de: a.uid, key: e.key, idx, a: t.uid });
         const extra = acc.golpeExtraSi && get(t, acc.golpeExtraSi) ? 1 : 0;   // p. ej. Drogon: 2.º golpe si tiene Quemadura
         resolverSobreObjetivo(a, t, { nombre: def.nombre, categoria: 'invocacion', pct: acc.pct * potencia, escala: acc.escala || 'dano',
-          golpes: (acc.golpes || 1) + extra, color: def.color, efectos: acc.efectos, ignoraEscudo: acc.ignoraEscudo }, { fuente: def.nombre });
+          golpes: (acc.golpes || 1) + extra, area: acc.elegir === 'todos' || !!forzados, color: def.color, efectos: acc.efectos, ignoraEscudo: acc.ignoraEscudo }, { fuente: def.nombre });
         emitir('invocacionVuelve', { de: a.uid, key: e.key });
         procesarReacciones();
       }
@@ -2371,7 +2442,7 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
       if (t.muerto) return;
       for (const ef of mov.efectos || []) {
         if (ef.cuando && ef.cuando !== 'objetivo') continue;
-        const c = { objetivo: t, atacante: a, ejecutor: a, hpObjetivoAntes, cargas: ctx.cargas, teniaAntes: ctxGolpe.teniaAntes, acumMov: ctx.acum };
+        const c = { objetivo: t, atacante: a, ejecutor: a, hpObjetivoAntes, cargas: ctx.cargas, teniaAntes: ctxGolpe.teniaAntes, acumMov: ctx.acum, mov };
         if (cumple(ef.condicion, c)) ejecutarAccion(a, ef.accion, c);
       }
     };
@@ -2445,11 +2516,11 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
       const nuevo = rng.elegir(P.filter(x => !x.muerto && x !== a));
       if (nuevo) { objetivo = nuevo; emitir('confundido', { id: a.uid, a: nuevo.uid }); }
     }
-    if (mov.objetivo === 'todosEnemigos') for (const l of P.filter(x => x.lado !== a.lado && x.esLider && !x.muerto && x.lider?.alEnemigoAoe)) {   // líder "alEnemigoAoe": tira por cada aliado antes del ataque
+    if (mov.objetivo === 'todosEnemigos' && !ctx.contraSuEquipo) for (const l of P.filter(x => x.lado !== a.lado && x.esLider && !x.muerto && x.lider?.alEnemigoAoe)) {   // líder "alEnemigoAoe": tira por cada aliado antes del ataque
       const ae = l.lider.alEnemigoAoe;
       for (const x of aliadosDe(l)) if (rng() < ae.prob) aplicarEfecto(l, x, { id: ae.id, dur: ae.dur });
     }
-    if (mov.objetivo === 'todosEnemigos')                // pasiva "alEnemigoAoe": reacciona ANTES de que le llegue el ataque de área (p. ej. Escudo de Darkseid)
+    if (mov.objetivo === 'todosEnemigos' && !ctx.contraSuEquipo)                // pasiva "alEnemigoAoe": reacciona ANTES de que le llegue el ataque de área (p. ej. Escudo de Darkseid)
       for (const x of P.filter(y => y.lado !== a.lado && !y.muerto)) pasivas(x, 'alEnemigoAoe', { objetivo: x, atacante: a });
     // pasiva "redirigirOver { prob, maxPorRonda }": un Over enemigo de UN objetivo contra su equipo cae sobre otro enemigo al azar
     // (incluso el propio atacante), con todo su daño y efectos (p. ej. Agujero Dimensional de Blast)
@@ -2466,12 +2537,26 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
         break;
       }
     }
+    // pasiva "desviarST { prob, texto }": un ataque enemigo de UN objetivo y un golpe contra su equipo puede caer sobre alguien
+    // del equipo del atacante (incluso él mismo), con todo su daño y efectos (p. ej. Fortaleza Infinita de Nakime)
+    if (!ctx.forzado && mov.pct && mov.objetivo === 'enemigo' && (mov.golpes || 1) === 1 && objetivo && objetivo.lado !== a.lado)
+      for (const p of aliadosDe(objetivo)) {
+        const ds = p.pasiva?.desviarST;
+        if (!ds || rng() >= ds.prob) continue;
+        const nuevo = rng.elegir(aliadosDe(a));
+        if (!nuevo) break;
+        emitir('pasiva', { id: p.uid, nombre: p.pasiva.nombre });
+        emitir('bonoVisible', { a: p.uid, texto: `${ds.texto || p.pasiva.nombre}: ¡el ataque cae sobre ${nuevo.nombre}!` }, p);
+        objetivo = nuevo;
+        break;
+      }
+    const blancos = () => ctx.contraSuEquipo ? aliadosDe(a) : enemigosDe(a);   // contraSuEquipo: sus ataques caen sobre su propio equipo (incluido él)
     // 'azar': cada golpe va a un enemigo al azar (puede repetir; ignora Provocación)
     // entre: N → primero elige hasta N enemigos distintos y reparte los golpes al azar entre ellos (p. ej. Lazo Divino)
-    const candAzar = () => enemigosDe(a).filter(x => !mov.soloContra || mov.soloContra.some(id => get(x, id)));   // soloContra: cada golpe revisa quién tiene el efecto en ese momento
+    const candAzar = () => blancos().filter(x => !mov.soloContra || mov.soloContra.some(id => get(x, id)));   // soloContra: cada golpe revisa quién tiene el efecto en ese momento
     const grupoAzar = mov.objetivo === 'azar' && mov.entre ? rng.barajar(enemigosDe(a)).slice(0, mov.entre) : null;
     const azar = mov.objetivo === 'azar' ? Array.from({ length: mov.golpes || 1 }, () => rng.elegir(grupoAzar || candAzar())).filter(Boolean) : null;
-    const objetivos = azar ? azar : mov.objetivo === 'todosEnemigos' ? sinEsquiva(enemigosDe(a))
+    const objetivos = azar ? azar : mov.objetivo === 'todosEnemigos' ? (ctx.contraSuEquipo ? aliadosDe(a) : sinEsquiva(enemigosDe(a)))
       : mov.objetivo === 'todosAliados' ? aliadosDe(a)
         : mov.objetivo === 'propio' ? [a] : [objetivo].filter(Boolean);
     emitir('movimiento', { id: a.uid, categoria: mov.categoria, nombre: mov.nombre, estilo: mov.estilo, color: mov.color,
@@ -2514,7 +2599,7 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
       else if (mov.desatar) desatar(a, mov);
       else if (azar) azar.forEach((t, i) => {
         if (mov.soloContra) { t = rng.elegir(candAzar()); if (t) { azar[i] = t; vivosAlEmpezar.add(t); } }
-        else if (t.muerto) t = rng.elegir((grupoAzar || []).filter(x => !x.muerto)) || rng.elegir(enemigosDe(a));   // si el elegido ya cayó, el golpe va a otro enemigo vivo (del grupo, si hay)
+        else if (t.muerto) t = rng.elegir((grupoAzar || []).filter(x => !x.muerto)) || rng.elegir(blancos());   // si el elegido ya cayó, el golpe va a otro enemigo vivo (del grupo, si hay)
         if (!t || a.muerto) return;
         // recorreCiclo: el golpe i usa la fase i del ciclo (su bono de daño y sus efectos), sin cambiar la fase activa
         const f = mov.recorreCiclo ? a.pasiva?.ciclo?.fases?.[i % a.pasiva.ciclo.fases.length] || null : undefined;

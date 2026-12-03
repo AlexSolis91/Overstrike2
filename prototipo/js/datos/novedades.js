@@ -3,6 +3,12 @@
 // tipo: 'nuevo' (contenido nuevo), 'cambio' (reglas o balance), 'mejora' (interfaz / arreglos)
 export const NOVEDADES = [
   {
+    id: '2026-12-03', fecha: '3 de diciembre de 2026', titulo: 'Nakime',
+    cambios: [
+      { tipo: 'nuevo', texto: '🪕 Nuevo campeón: Nakime (Control · Support), en el sobre Phantom of Chaos. Los ataques de un objetivo y multigolpe no le hacen daño mientras viva un aliado, hace que los enemigos se ataquen entre sí e intercambia el HP de ambos equipos.' },
+    ],
+  },
+  {
     id: '2026-12-02', fecha: '2 de diciembre de 2026', titulo: 'Ragnar Lothbrok',
     cambios: [
       { tipo: 'nuevo', texto: '🪓 Nuevo campeón: Ragnar Lothbrok (Daño · DoTer), en el sobre Bloodline Awakening. Hace sangrar a sus enemigos, revive si cae un aliado mientras él está muerto y remata con el Águila de Sangre a quien quede con menos del 50% de HP.' },

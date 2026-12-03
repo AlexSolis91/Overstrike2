@@ -968,3 +968,12 @@ Datos en `js/datos/reliquias.js`; servidor en `docs/sql/005_reliquias.sql` (+ `d
 - **Condición `hemorragiasMin`** (efectos `final`): el movimiento convirtió al menos N Sangrados en Hemorragia.
 - **Acción `eliminarSiHp { hpMenor, texto }`**: elimina al objetivo golpeado si le queda menos de ese % de HP, sin importar Escudo, inmortalidad ni último aliento (puede revivir después). Nunca a jefes ni mini-jefes. Un golpe esquivado o bloqueado no elimina.
 - **`usarMovimiento` con `veces` y `soloContra`**: un movimiento de golpes al azar se ejecuta como uno solo con `veces` × golpes, y cada golpe elige entre los enemigos que tienen alguno de esos efectos en ese momento. Si nadie lo tiene, no se ejecuta. No lo puede usar si el movimiento está silenciado.
+
+## Piezas nuevas (2026-12-03, Nakime)
+
+- **Pasiva `inmuneGolpes`**: mientras viva un aliado suyo, no recibe daño de golpes de un objetivo, multigolpe ni al azar (tampoco de invocaciones que no golpean a todos). El área, los DoT y el daño por efecto sí la dañan, y los efectos de esos golpes sí le entran. `eliminarSiHp` no la elimina con un golpe que no la daña.
+- **Pasiva `desviarST { prob, texto }`**: cada ataque enemigo de un objetivo y un golpe contra su equipo puede caer sobre alguien al azar del equipo atacante (incluido el atacante), con daño y efectos. Funciona aunque el portador tenga Control.
+- **Acción `atacarSuEquipo`**: el objetivo lanza un ataque al azar de los que tiene listos contra sí mismo o su equipo (al azar si es de un objetivo; a todos si es de área) y ese ataque entra en cooldown. Solo movimientos que golpean; solo cuentan los efectos que caen sobre el golpeado. No si perdería el turno por Control, ni en jefes o mini-jefes.
+- **Acción `pasarDebuffs`**: limpia todos los debuffs de su equipo y pone cada uno (misma intensidad y duración) a un enemigo al azar, sin tirada; respeta inmunidades.
+- **Acción `repartirBuffs`**: quita los buffs disipables del equipo enemigo y da cada uno a un aliado al azar. Los Escudos se suman.
+- **Acción `intercambiarHp { curaJefe }`**: cada aliado cambia su % de HP con el enemigo vivo de su misma posición. No es daño ni curación. Jefes y mini-jefes no cambian: cada uno cura a todo el equipo `curaJefe` × su HP de referencia.

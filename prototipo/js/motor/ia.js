@@ -1,5 +1,6 @@
 // IA simple: elige movimiento y objetivo usando solo lo que el motor ofrece (las mismas reglas que el jugador).
 import { INVOCACIONES } from '../datos/invocaciones.js';
+import { EFECTOS } from './efectos.js';
 
 // rnd: azar de la IA (por defecto Math.random; en la Arena, uno con semilla para que el servidor pueda repetir la batalla)
 export function elegirIA(combate, rnd = Math.random) {
@@ -24,6 +25,17 @@ export function elegirIA(combate, rnd = Math.random) {
     const mov = a.movimientos.find(m => m.categoria === op.categoria);
     const acciones = (mov.efectos || []).map(e => e.accion.tipo);
     let objetivo = null;
+    const propios = P.filter(p => p.lado === a.lado && !p.muerto), rivales = P.filter(p => p.lado !== a.lado && !p.muerto);
+    if (acciones.includes('intercambiarHp')) {     // solo si su equipo gana HP con el cambio (contra jefes: si está herido)
+      const sin = rivales.filter(p => !p.jefe && !p.barra);
+      const gana = propios.reduce((s, x) => { const y = sin.find(e => e.pos === x.pos); return s + (y ? ratio(y) - ratio(x) : 0); }, 0);
+      const herido = sin.length < rivales.length && propios.reduce((s, x) => s + ratio(x), 0) / propios.length < .8;
+      if (gana < .2 && !(herido && gana >= 0)) continue;
+    }
+    if (acciones.includes('pasarDebuffs')) {       // con al menos 2 efectos para mover
+      const cuenta = (l, t) => l.reduce((s, p) => s + p.estados.filter(e => EFECTOS[e.id]?.tipo === t && !e.permanente && e.id !== 'summon').length, 0);
+      if (cuenta(propios, 'debuff') + cuenta(rivales, 'buff') < 2) continue;
+    }
 
     if (acciones.includes('potenciarInvocaciones') && invocaciones() < 2) continue;   // Dominio: vale la pena con 2+ sombras
     const conMarca = id => P.filter(p => p.lado === a.lado && p !== a && !p.muerto && p.estados.some(e => e.id === id)).length;
@@ -40,7 +52,7 @@ export function elegirIA(combate, rnd = Math.random) {
       if (invocaciones(mov.desatar) < 2) continue;
     } else if (mov.objetivo === 'enemigo') {
       // pasiva "intocable" (Yoda): no recibe daño mientras viva un aliado suyo; no vale la pena golpearlo si hay otro objetivo
-      const intocable = p => p.pasiva?.intocable && P.some(x => x !== p && x.lado === p.lado && !x.muerto);
+      const intocable = p => (p.pasiva?.intocable || p.pasiva?.inmuneGolpes) && P.some(x => x !== p && x.lado === p.lado && !x.muerto);
       const todos = op.objetivos.map(por), utiles = todos.filter(p => !intocable(p));
       const cands = utiles.length ? utiles : todos;
       const marcas = p => p.estados.find(e => e.id === 'aguja')?.valor || 0;
