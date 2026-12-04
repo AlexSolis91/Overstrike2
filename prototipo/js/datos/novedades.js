@@ -3,6 +3,12 @@
 // tipo: 'nuevo' (contenido nuevo), 'cambio' (reglas o balance), 'mejora' (interfaz / arreglos)
 export const NOVEDADES = [
   {
+    id: '2026-12-04d', fecha: '4 de diciembre de 2026', titulo: 'Nueva música de batalla',
+    cambios: [
+      { tipo: 'mejora', texto: '🎵 8 temas de batalla nuevos (Demon Slayer, Dragon Ball y Star Wars): ahora hay 11 y en cada partida suena uno al azar.' },
+    ],
+  },
+  {
     id: '2026-12-04c', fecha: '4 de diciembre de 2026', titulo: 'Menú reorganizado',
     cambios: [
       { tipo: 'mejora', texto: '🧭 Los botones del menú (Tienda, Colección, Estadísticas, Misiones, Novedades, Perfil, Pantalla completa y Sonido) ahora están arriba a la derecha, junto a la campana. La ventanita de la Horda en segundo plano ya no tapa nada: en PC va abajo a la derecha y en celular es una pastilla arriba al centro.' },

@@ -23,6 +23,12 @@ export const VOLUMEN_MUSICA = {
   'assets/audio/batalla-2.mp3': 2.5,
   'assets/audio/batalla-3.mp3': 2,
   'assets/audio/jefe-lich-king-arthas.mp3': 2,
+  'assets/audio/batalla-4.mp3': 1.4,
+  'assets/audio/batalla-5.mp3': .85,
+  'assets/audio/batalla-7.mp3': 2,
+  'assets/audio/batalla-8.mp3': 2.3,
+  'assets/audio/batalla-9.mp3': .85,
+  'assets/audio/batalla-11.mp3': .7,
 };
 export const MUSICA = {
   menu: 'assets/audio/menu.mp3',
@@ -30,6 +36,14 @@ export const MUSICA = {
     'assets/audio/batalla-1.mp3',  // Jinwoo Saves A-Rank Team (Solo Leveling)
     'assets/audio/batalla-2.mp3',  // Battle Theme #2 (Yu-Gi-Oh! Master Duel)
     'assets/audio/batalla-3.mp3',  // Keycard Theme #5 (Yu-Gi-Oh! Master Duel)
+    'assets/audio/batalla-4.mp3',  // Kokushibo Theme, Epic Version (Demon Slayer)
+    'assets/audio/batalla-5.mp3',  // Akaza vs Giyu & Tanjiro, Infinity Castle (Demon Slayer)
+    'assets/audio/batalla-6.mp3',  // Rengoku vs Akaza Final Fight, Epic Cover (Demon Slayer)
+    'assets/audio/batalla-7.mp3',  // Solid State Scouter (Dragon Ball Z)
+    'assets/audio/batalla-8.mp3',  // Anakin vs. Obi-Wan (Star Wars)
+    'assets/audio/batalla-9.mp3',  // Inosuke Theme V2, Epic Version (Demon Slayer)
+    'assets/audio/batalla-10.mp3', // Tengen Uzui Theme, Epic Flamboyant Version (Demon Slayer)
+    'assets/audio/batalla-11.mp3', // Hikari No Willpower Remake (Dragon Ball GT Final Bout)
   ],
   hordaOrcos: 'assets/audio/horda-orcos.mp3',   // partida del Modo Horda (Orcos): Epic Music Mix Orcs (WoW)
   jefeLichKing: 'assets/audio/jefe-lich-king-arthas.mp3',   // Jefe de Raid Lich King: Arthas, My Son (World of Warcraft)

@@ -1,6 +1,6 @@
 Pon aqui la musica del juego (MP3):
   menu.mp3      - lobby y construccion de equipo (en bucle)
-  batalla.mp3   - durante la partida (en bucle)
+  batalla-N.mp3 - temas de partida, uno al azar por partida (lista y volumen en js/datos/sonidos.js)
   victoria.mp3  - al ganar (corta)
   derrota.mp3   - al perder (corta)
   horda-orcos.mp3 - partida del Modo Horda (Orcos), en bucle
