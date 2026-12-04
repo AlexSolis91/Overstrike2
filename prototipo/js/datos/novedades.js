@@ -3,6 +3,12 @@
 // tipo: 'nuevo' (contenido nuevo), 'cambio' (reglas o balance), 'mejora' (interfaz / arreglos)
 export const NOVEDADES = [
   {
+    id: '2026-12-04', fecha: '4 de diciembre de 2026', titulo: 'Inosuke',
+    cambios: [
+      { tipo: 'nuevo', texto: '🐗 Nuevo campeón: Inosuke (Daño · Control), en el sobre Bloodline Awakening. Recibe la mitad del daño de los críticos, se lanza solo contra los enemigos cada vez que alguien los hace sangrar y su Over hace ×2 de daño a quien tiene Sangrado y ×4 a quien tiene Hemorragia.' },
+    ],
+  },
+  {
     id: '2026-12-03', fecha: '3 de diciembre de 2026', titulo: 'Nakime',
     cambios: [
       { tipo: 'nuevo', texto: '🪕 Nuevo campeón: Nakime (Control · Support), en el sobre Phantom of Chaos. Los ataques de un objetivo y multigolpe no le hacen daño mientras viva un aliado, hace que los enemigos se ataquen entre sí e intercambia el HP de ambos equipos.' },

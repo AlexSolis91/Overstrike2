@@ -977,3 +977,11 @@ Datos en `js/datos/reliquias.js`; servidor en `docs/sql/005_reliquias.sql` (+ `d
 - **Acción `pasarDebuffs`**: limpia todos los debuffs de su equipo y pone cada uno (misma intensidad y duración) a un enemigo al azar, sin tirada; respeta inmunidades.
 - **Acción `repartirBuffs`**: quita los buffs disipables del equipo enemigo y da cada uno a un aliado al azar. Los Escudos se suman.
 - **Acción `intercambiarHp { curaJefe }`**: cada aliado cambia su % de HP con el enemigo vivo de su misma posición. No es daño ni curación. Jefes y mini-jefes no cambian: cada uno cura a todo el equipo `curaJefe` × su HP de referencia.
+
+## Piezas nuevas (2026-12-04, Inosuke)
+
+- **Pasiva `reduccionCriticos: X`**: los golpes críticos de enemigos le hacen (1 − X) de su daño total. P. ej. Rey de la Montaña: 50%.
+- **Pasiva `sinControl: true`**: el gatillo no se activa si el portador tiene un Control que le quita el turno (Aturdimiento, Congelación con hielo, Posesión).
+- **`bonoContra` como lista**: cada entrada `{ efecto, pct }` que cumpla el objetivo multiplica el daño (p. ej. Corte Ondulante Divino: ×2 con Sangrado, ×4 con Hemorragia).
+- **`sobrante: { contra: [ids] }`**: el daño sobrante solo pasa a un enemigo con alguno de esos efectos; si no hay, se pierde.
+- Inosuke usa el gatillo existente `alEnemigoRecibeEfecto` (Sangrado o Hemorragia, de cualquier fuente, también al convertirse) con `usarMovimiento` `despues` sobre un enemigo al azar, sin límite.

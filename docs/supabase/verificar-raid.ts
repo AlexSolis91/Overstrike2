@@ -1487,7 +1487,7 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
     if (mov.bonoPorCargasPropias) d *= 1 + (get(a, mov.bonoPorCargasPropias.efecto)?.valor || 0) * mov.bonoPorCargasPropias.pct;   // + % por cada carga que tiene (sin gastarlas; p. ej. Tengo el Terreno Elevado)
     if (a.pasiva?.rival && esRival(a, t)) d *= 1 + a.pasiva.rival.bono;      // Rivalidad: más daño a su Rival
     if (mov.bonoRival && esRival(a, t)) d *= 1 + mov.bonoRival;              // movimiento: +X% extra si el objetivo es su Rival (p. ej. Garou)
-    if (mov.bonoContra && [].concat(mov.bonoContra.efecto).some(id => get(t, id))) d *= 1 + mov.bonoContra.pct;   // p. ej. Kirin contra quemados
+    for (const bc of [].concat(mov.bonoContra || [])) if ([].concat(bc.efecto).some(id => get(t, id))) d *= 1 + bc.pct;   // p. ej. Kirin contra quemados; lista: cada uno multiplica (Inosuke)
     const agujas = mov.consumeAgujas && get(t, 'aguja');     // Antares: +X% por cada aguja del objetivo (y las consume)
     if (agujas) { d *= 1 + agujas.valor * mov.consumeAgujas.pct; quitar(t, agujas); emitir('bono', { id: a.uid, texto: `📍 Antares ×${agujas.valor}` }, a, t); }
     if (mov.bonoSiObjetivoMasHp && t.hp > a.hp) d *= 1 + mov.bonoSiObjetivoMasHp;   // p. ej. Asesino de Dioses
@@ -1558,6 +1558,7 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
     if (critico && a.pasiva?.rival?.orgulloAlCritico) ganarOrgullo(a, 1);
     if (critico && t.pasiva?.rival?.orgulloAlRecibirCritico && t.lado !== a.lado) ganarOrgullo(t, 1);
     if (critico) d *= 1 + danoCrit;
+    if (critico && t.lado !== a.lado && t.pasiva?.reduccionCriticos) d *= 1 - t.pasiva.reduccionCriticos;   // pasiva: recibe menos daño de golpes críticos (p. ej. Inosuke)
     for (const m of pasivasDeReliquia(a)) if (m.multiGolpe && mov.categoria !== 'invocacion') {   // reliquia: daño doble/triple
       let r = rng(), x = 1;
       for (const [prob, mult] of [...m.multiGolpe].sort((u, v) => v[1] - u[1])) { if (r < prob) { x = mult; break; } r -= prob; }
@@ -1666,7 +1667,8 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
     if (t.hp <= 0) {
       morir(t, a);
       // "sobrante": el daño que excedió al matar pasa a otro enemigo al azar (ya mitigado; sin crítico; una sola vez)
-      const exceso = aHp - hpAntesGolpe, otros = mov.sobrante && t.muerto && t.lado !== a.lado ? enemigosDe(a) : [];
+      const exceso = aHp - hpAntesGolpe, otros = mov.sobrante && t.muerto && t.lado !== a.lado   // sobrante { contra }: solo a enemigos con alguno de esos efectos
+        ? enemigosDe(a).filter(x => !mov.sobrante.contra || mov.sobrante.contra.some(id => get(x, id))) : [];
       if (exceso > 0 && otros.length && !a.muerto) {
         const d2 = rng.elegir(otros);
         emitir('golpeExtra', { id: a.uid, a: d2.uid });
@@ -2821,6 +2823,7 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
     if (pa.filtro?.objetivoTiene && !(ctx.objetivo && get(ctx.objetivo, pa.filtro.objetivoTiene))) return;
     if (pa.filtro?.teniaAlMorir && !ctx.teniaAlMorir?.has(pa.filtro.teniaAlMorir)) return;
     if (pa.maxPorRonda && p.usosPasiva >= pa.maxPorRonda) return;
+    if (pa.sinControl && conControl(p)) return;            // sinControl: no se activa si tiene un Control que le quita el turno
     if (pa.unaVezPorMovimiento) { if (p.movPasiva === movId) return; p.movPasiva = movId; }   // un solo intento por movimiento
     if (pa.prob != null && rng() >= pa.prob) return;      // probabilidad de la pasiva (si falla, no gasta el uso de la ronda)
     // soloSiCura: si nadie de los destinos puede recibir curación, no se activa ni gasta uso
@@ -9718,6 +9721,64 @@ __e.default = {
 
 return __e; })();
 
+__m["datos/personajes/inosuke.js"] = (() => { const __e: any = {};
+const { espacios } = __m["datos/reliquias.js"];
+
+// Ficha oficial del usuario (2026-12-04). Inosuke Hashibira (Kimetsu no Yaiba): se lanza solo contra los enemigos cada vez que
+// alguien los hace sangrar, aturde a los que sangran y su Over multiplica el daño contra Sangrado (×2) y Hemorragia (×4).
+__e.default = {
+  id: 'inosuke',
+  franquicia: 'Kimetsu no Yaiba', grupos: ['guerreros'],   // campaña: temas de las etapas
+  nombre: 'Inosuke',
+  rol: 'Daño', rolSecundario: 'Control',
+  sobres: ['bloodline'],
+  emoji: '🐗', color: '#60a5fa', imagen: 'assets/personajes/inosuke.webp',
+  base: { hp: 700, dmg: 74, spd: 112 },
+  slots: espacios('obsidiana', 'pechera', 'anilloCobre'),
+
+  lider: null,
+  pasiva: {
+    nombre: 'Rey de la Montaña',
+    desc: 'Recibe solo 50% del daño de los golpes críticos. Cada vez que un enemigo recibe Sangrado o Hemorragia (de cualquier fuente), Inosuke ejecuta Embestida del Cerdo sobre un enemigo al azar, con todos sus efectos (sin límite; no si está aturdido, congelado o poseído).',
+    reduccionCriticos: .50,
+    gatillo: 'alEnemigoRecibeEfecto', filtro: { efectos: ['bleed', 'hemo'] }, sinControl: true,
+    accion: { tipo: 'usarMovimiento', categoria: 'basico', despues: true, a: { azar: 1 } },
+  },
+  movimientos: [
+    {
+      categoria: 'basico', nombre: 'Embestida del Cerdo', objetivo: 'enemigo', estilo: 'melee', color: 0x60a5fa,
+      pct: .95, escala: 'dano', cd: 0,
+      desc: 'Causa 95%. Si el objetivo tiene Sangrado o Hemorragia, 40% de probabilidad de Aturdimiento. Si es crítico, +2 turnos de cooldown al Especial o al Over del objetivo (al azar).',
+      efectos: [
+        { condicion: { objetivoTeniaAntes: ['bleed', 'hemo'] }, accion: { tipo: 'efecto', id: 'stun', prob: .40 } },
+        { cuando: 'critico', accion: { tipo: 'sumarCooldown', cantidad: 2, categorias: ['especial', 'over'], a: 'objetivo' } },
+      ],
+    },
+    {
+      categoria: 'especial', nombre: 'Perforar y Extraer', objetivo: 'enemigo', estilo: 'melee', color: 0x93c5fd,
+      pct: 1.20, escala: 'dano', cd: 4,
+      desc: 'Causa 120%, disipa todos los buffs del objetivo y le aplica Bloquear Buffs y Miedo (2 rondas). Si el objetivo tenía Sangrado o Hemorragia, Inosuke gana un turno adicional.',
+      efectos: [
+        { accion: { tipo: 'disipar', sinTirada: true } },
+        { accion: { tipo: 'efecto', id: 'blockBuffs', dur: 2 } },
+        { accion: { tipo: 'efecto', id: 'fear', dur: 2 } },
+        { cuando: 'final', condicion: { algunGolpeadoTenia: ['bleed', 'hemo'] }, accion: { tipo: 'turnoExtra', a: 'propio' } },
+      ],
+    },
+    {
+      categoria: 'over', nombre: 'Corte Ondulante Divino', objetivo: 'enemigo', estilo: 'melee', color: 0x2563eb,
+      pct: 1.50, escala: 'dano', cd: 5, cdInicial: 5,
+      bonoContra: [{ efecto: 'bleed', pct: 1 }, { efecto: 'hemo', pct: 3 }],
+      sobrante: { contra: ['bleed', 'hemo'] },
+      desc: 'Causa 150%: ×2 si el objetivo tiene Sangrado y ×4 si tiene Hemorragia. Si lo elimina, el daño sobrante pasa a otro enemigo con Sangrado o Hemorragia (si no hay, se pierde).',
+      efectos: [],
+    },
+  ],
+};
+
+
+return __e; })();
+
 __m["datos/personajes/index.js"] = (() => { const __e: any = {};
 // Registro de personajes. Cada ficha oficial nueva se agrega aquí y aparece sola en la construcción de equipos.
 const madara = __m["datos/personajes/madara-uchiha.js"].default;
@@ -9810,8 +9871,9 @@ const tirion = __m["datos/personajes/tirion-fordring.js"].default;
 const gokuBlack = __m["datos/personajes/goku-black.js"].default;
 const ragnar = __m["datos/personajes/ragnar-lothbrok.js"].default;
 const nakime = __m["datos/personajes/nakime.js"].default;
+const inosuke = __m["datos/personajes/inosuke.js"].default;
 
-const OFICIALES = [madara, rengoku, alexstrasza, sunJinWoo, shaka, goku, vegeta, batman, joker, reptile, subZero, scorpion, aldebaran, rhaenys, thor, loki, lichKing, jaina, doom, kratos, daenerys, wukong, naruto, sasuke, skeletor, heMan, saga, camus, milo, itachi, pain, gilgamesh, ozymandias, minato, antares, baran, orochimaru, ghostRider, venom, spiderMan, carnage, gaara, sasori, obito, deidara, broly, gohan, trunks, hashirama, tobirama, pinguino, natsu, kyo, iori, sillad, rakan, muzan, poisonIvy, ermac, shinobu, mrFreeze, baruka, bjorn, aokiji, doomsday, escanor, meliodas, marik, yorichi, tengen, yoda, capitanAmerica, nezuko, jonSnow, superman, satoruGojo, sukuna, anakin, obiWan, luke, padme, thestalos, darkseid, saitama, garou, blast, tirion, gokuBlack, ragnar, nakime];
+const OFICIALES = [madara, rengoku, alexstrasza, sunJinWoo, shaka, goku, vegeta, batman, joker, reptile, subZero, scorpion, aldebaran, rhaenys, thor, loki, lichKing, jaina, doom, kratos, daenerys, wukong, naruto, sasuke, skeletor, heMan, saga, camus, milo, itachi, pain, gilgamesh, ozymandias, minato, antares, baran, orochimaru, ghostRider, venom, spiderMan, carnage, gaara, sasori, obito, deidara, broly, gohan, trunks, hashirama, tobirama, pinguino, natsu, kyo, iori, sillad, rakan, muzan, poisonIvy, ermac, shinobu, mrFreeze, baruka, bjorn, aokiji, doomsday, escanor, meliodas, marik, yorichi, tengen, yoda, capitanAmerica, nezuko, jonSnow, superman, satoruGojo, sukuna, anakin, obiWan, luke, padme, thestalos, darkseid, saitama, garou, blast, tirion, gokuBlack, ragnar, nakime, inosuke];
 const porId = id => OFICIALES.find(p => p.id === id);
 
 __e["OFICIALES"] = OFICIALES;
@@ -9893,7 +9955,7 @@ const COFRES_RAID = [
 const nombreCofre = n => COFRES_RAID[n - 1]?.nombre || `Cofre ${n}`;
 const imgCofre = (n, clase = '') => COFRES_RAID[n - 1]?.imagen ? `<img class="${clase}" src="${COFRES_RAID[n - 1].imagen}" alt="">` : `<span class="${clase} sin">🧰</span>`;
 
-const REGLAS_RAID = 35;
+const REGLAS_RAID = 36;
 // La Hemorragia crece 10 veces más lento contra un jefe: +0.1 puntos por golpe en vez de +1
 const CRECE_HEMO_RAID = .1;
 // Cuánto pega el jefe en cada dificultad (dmg), Polvo Estelar que da un cofre si sale (estelar) y cuánta Resistencia gana sobre la suya (res: +25 puntos por nivel;

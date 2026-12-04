@@ -889,7 +889,7 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
     if (mov.bonoPorCargasPropias) d *= 1 + (get(a, mov.bonoPorCargasPropias.efecto)?.valor || 0) * mov.bonoPorCargasPropias.pct;   // + % por cada carga que tiene (sin gastarlas; p. ej. Tengo el Terreno Elevado)
     if (a.pasiva?.rival && esRival(a, t)) d *= 1 + a.pasiva.rival.bono;      // Rivalidad: más daño a su Rival
     if (mov.bonoRival && esRival(a, t)) d *= 1 + mov.bonoRival;              // movimiento: +X% extra si el objetivo es su Rival (p. ej. Garou)
-    if (mov.bonoContra && [].concat(mov.bonoContra.efecto).some(id => get(t, id))) d *= 1 + mov.bonoContra.pct;   // p. ej. Kirin contra quemados
+    for (const bc of [].concat(mov.bonoContra || [])) if ([].concat(bc.efecto).some(id => get(t, id))) d *= 1 + bc.pct;   // p. ej. Kirin contra quemados; lista: cada uno multiplica (Inosuke)
     const agujas = mov.consumeAgujas && get(t, 'aguja');     // Antares: +X% por cada aguja del objetivo (y las consume)
     if (agujas) { d *= 1 + agujas.valor * mov.consumeAgujas.pct; quitar(t, agujas); emitir('bono', { id: a.uid, texto: `📍 Antares ×${agujas.valor}` }, a, t); }
     if (mov.bonoSiObjetivoMasHp && t.hp > a.hp) d *= 1 + mov.bonoSiObjetivoMasHp;   // p. ej. Asesino de Dioses
@@ -960,6 +960,7 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
     if (critico && a.pasiva?.rival?.orgulloAlCritico) ganarOrgullo(a, 1);
     if (critico && t.pasiva?.rival?.orgulloAlRecibirCritico && t.lado !== a.lado) ganarOrgullo(t, 1);
     if (critico) d *= 1 + danoCrit;
+    if (critico && t.lado !== a.lado && t.pasiva?.reduccionCriticos) d *= 1 - t.pasiva.reduccionCriticos;   // pasiva: recibe menos daño de golpes críticos (p. ej. Inosuke)
     for (const m of pasivasDeReliquia(a)) if (m.multiGolpe && mov.categoria !== 'invocacion') {   // reliquia: daño doble/triple
       let r = rng(), x = 1;
       for (const [prob, mult] of [...m.multiGolpe].sort((u, v) => v[1] - u[1])) { if (r < prob) { x = mult; break; } r -= prob; }
@@ -1068,7 +1069,8 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
     if (t.hp <= 0) {
       morir(t, a);
       // "sobrante": el daño que excedió al matar pasa a otro enemigo al azar (ya mitigado; sin crítico; una sola vez)
-      const exceso = aHp - hpAntesGolpe, otros = mov.sobrante && t.muerto && t.lado !== a.lado ? enemigosDe(a) : [];
+      const exceso = aHp - hpAntesGolpe, otros = mov.sobrante && t.muerto && t.lado !== a.lado   // sobrante { contra }: solo a enemigos con alguno de esos efectos
+        ? enemigosDe(a).filter(x => !mov.sobrante.contra || mov.sobrante.contra.some(id => get(x, id))) : [];
       if (exceso > 0 && otros.length && !a.muerto) {
         const d2 = rng.elegir(otros);
         emitir('golpeExtra', { id: a.uid, a: d2.uid });
@@ -2223,6 +2225,7 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
     if (pa.filtro?.objetivoTiene && !(ctx.objetivo && get(ctx.objetivo, pa.filtro.objetivoTiene))) return;
     if (pa.filtro?.teniaAlMorir && !ctx.teniaAlMorir?.has(pa.filtro.teniaAlMorir)) return;
     if (pa.maxPorRonda && p.usosPasiva >= pa.maxPorRonda) return;
+    if (pa.sinControl && conControl(p)) return;            // sinControl: no se activa si tiene un Control que le quita el turno
     if (pa.unaVezPorMovimiento) { if (p.movPasiva === movId) return; p.movPasiva = movId; }   // un solo intento por movimiento
     if (pa.prob != null && rng() >= pa.prob) return;      // probabilidad de la pasiva (si falla, no gasta el uso de la ronda)
     // soloSiCura: si nadie de los destinos puede recibir curación, no se activa ni gasta uso
