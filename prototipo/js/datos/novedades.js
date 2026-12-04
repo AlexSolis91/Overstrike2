@@ -11,7 +11,7 @@ export const NOVEDADES = [
   {
     id: '2026-12-04b', fecha: '4 de diciembre de 2026', titulo: 'Horda en segundo plano',
     cambios: [
-      { tipo: 'mejora', texto: '⬇️ Horda en segundo plano: durante la Horda toca «Segundo plano» y tu equipo sigue peleando solo mientras abres sobres, revisas tu colección o juegas Campaña, Partida rápida o la Arena contra Defensas. Una ventanita en la esquina muestra la oleada, la vida de tu equipo y tu botín; toca «Ver» para volver a la batalla o «Retirarse» para cobrar. Mientras corre no se puede entrar al Jefe de Raid, a la Arena en vivo ni a desafíos.' },
+      { tipo: 'mejora', texto: '⬇️ Horda en segundo plano: durante la Horda toca «Segundo plano» y tu equipo sigue peleando solo mientras abres sobres, revisas tu colección o juegas Campaña, Partida rápida, el Jefe de Raid o la Arena contra Defensas. Una ventanita en la esquina muestra la oleada, la vida de tu equipo y tu botín; toca «Ver» para volver a la batalla o «Retirarse» para cobrar. Mientras corre no se puede jugar la Arena en vivo ni desafíos.' },
     ],
   },
   {

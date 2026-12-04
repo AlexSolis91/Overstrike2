@@ -1,7 +1,6 @@
 // Pantalla del Jefe de Raid: dificultades, barra compartida, llaves, rangos de daño, cofres y mejores daños.
 // La batalla la lleva juego.js (opciones.raid); el servidor cuenta el daño y paga (docs/sql/026_jefe_raid.sql).
 import * as D from '../servicios/datos.js';
-import { hordaEnFondo } from '../servicios/hordaFondo.js';
 import { supabase } from '../servicios/supabase.js';
 import { perfilActual, esAdmin } from './cuenta.js';
 import { equipoCampana, irA } from './menu.js';
@@ -111,7 +110,6 @@ function pintar() {
 
 // prueba (solo administrador): la batalla corre solo en esta pantalla; el servidor no se entera, así que no gasta ni paga nada
 async function atacar(prueba = false) {
-  if (!prueba && hordaEnFondo()) return avisar('Tienes una Horda en segundo plano. Termínala o retírate para atacar al Jefe de Raid.');
   const d = E.dificultades.find(x => x.id === sel), jefe = JEFES_RAID[E.jefe];
   let propios;
   let usados = new Set();   // cada campeón ataca al jefe una vez por día (docs/sql/034); la prueba del administrador no cuenta
