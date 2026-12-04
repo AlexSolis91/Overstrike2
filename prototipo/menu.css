@@ -1448,3 +1448,16 @@ body.eq-campana .eq-fila[data-lado="rival"] .eq-cargar, .eq-fila.azar .eq-cargar
 #horda-mini.mini { width: auto; padding: 6px 10px; cursor: pointer; }
 #horda-mini.mini > :not(.hm-tit) { display: none; }
 #horda-mini.mini .hm-tit { font-size: 12px; }
+
+/* Menú en PC: los botones del pie (Tienda, Colección, … Sonido) van arriba a la derecha, junto a la campana,
+   para dejar libre la esquina de abajo (ventanita de la Horda en segundo plano). En celular siguen abajo. */
+@media (min-width: 901px) and (min-height: 521px) {
+  .menu-pie { top: 12px; bottom: auto; left: auto; right: 72px; z-index: 6; }   /* a la izquierda de la campana (top 12px, right 12px) */
+  .pie-botones { justify-content: flex-end; max-width: max(300px, calc(50vw - 340px)); }
+  .menu-pie > span { position: fixed; right: 16px; bottom: max(12px, env(safe-area-inset-bottom)); }
+  body[data-pantalla="menu"] #horda-mini { left: auto; right: 16px; bottom: 100px; }   /* en el menú: abajo a la derecha, encima del botón de ayuda (no tapa el chat ni los modos) */
+}
+/* En celular la ventanita de la Horda queda como pastilla arriba al centro, entre el chat y la campana */
+@media (max-width: 900px), (max-height: 520px) {
+  body[data-pantalla="menu"] #horda-mini { bottom: auto; top: max(18px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); }
+}

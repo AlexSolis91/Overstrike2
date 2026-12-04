@@ -3,6 +3,12 @@
 // tipo: 'nuevo' (contenido nuevo), 'cambio' (reglas o balance), 'mejora' (interfaz / arreglos)
 export const NOVEDADES = [
   {
+    id: '2026-12-04c', fecha: '4 de diciembre de 2026', titulo: 'Menú reorganizado',
+    cambios: [
+      { tipo: 'mejora', texto: '🧭 Los botones del menú (Tienda, Colección, Estadísticas, Misiones, Novedades, Perfil, Pantalla completa y Sonido) ahora están arriba a la derecha, junto a la campana. La ventanita de la Horda en segundo plano ya no tapa nada: en PC va abajo a la derecha y en celular es una pastilla arriba al centro.' },
+    ],
+  },
+  {
     id: '2026-12-04b', fecha: '4 de diciembre de 2026', titulo: 'Horda en segundo plano',
     cambios: [
       { tipo: 'mejora', texto: '⬇️ Horda en segundo plano: durante la Horda toca «Segundo plano» y tu equipo sigue peleando solo mientras abres sobres, revisas tu colección o juegas Campaña, Partida rápida o la Arena contra Defensas. Una ventanita en la esquina muestra la oleada, la vida de tu equipo y tu botín; toca «Ver» para volver a la batalla o «Retirarse» para cobrar. Mientras corre no se puede entrar al Jefe de Raid, a la Arena en vivo ni a desafíos.' },

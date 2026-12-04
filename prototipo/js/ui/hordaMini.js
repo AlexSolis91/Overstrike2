@@ -15,7 +15,8 @@ function pintar() {
   if (!f) return;
   const h = f.h, b = h.botin;
   const enBatalla = document.body.dataset.pantalla === 'partida';
-  el.classList.toggle('mini', enBatalla && !abierta && f.estado !== 'fin');
+  const chico = typeof matchMedia === 'function' && matchMedia('(max-width: 900px), (max-height: 520px)').matches;   // celular: pastilla también en el menú
+  el.classList.toggle('mini', (enBatalla || chico) && !abierta && f.estado !== 'fin');
   if (f.estado === 'fin') {
     const r = f.resultado;
     el.innerHTML = `<div class="hm-tit">${r.retirado ? '🏳️ Te retiraste' : '☠️ Tu equipo cayó'}</div>
