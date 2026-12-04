@@ -131,7 +131,7 @@ function pintar() {
         ${TRAMOS_RAREZA.map((t, i) => `<tr><td>${t.desde}${TRAMOS_RAREZA[i + 1] ? '–' + (TRAMOS_RAREZA[i + 1].desde - 1) : '+'}</td><td>${pct(t['Común'])}</td><td>${pct(t['Raro'])}</td><td>${pct(t['Especial'])}</td><td>${pct(t['Épico'])}</td></tr>`).join('')}
       </table>
       <h4>Consigue Runas de Portal</h4>
-      <p>3 de regalo al empezar · 1 en la misión diaria "Gana 5 combates de Arena" · 3.3% de 1 runa en cada combate de Arena (ganes o pierdas) · la recompensa semanal de tu liga de Arena (1–4).</p>
+      <p>3 de regalo al empezar · a veces al ganar un combate de Arena · la recompensa semanal de tu liga de Arena (1–4).</p>
       <h4>🏆 Récords de la Horda de Orcos</h4>
       <div class="hd-rk-tabs"><button class="hd-fil ${tipoRanking === 'temporada' ? 'on' : ''}" data-ranking="temporada">Temporada${ranking?.temporada ? ` ${ranking.temporada}` : ''}</button><button class="hd-fil ${tipoRanking === 'historico' ? 'on' : ''}" data-ranking="historico">Histórico</button></div>
       <p class="hd-nota">${tipoRanking === 'temporada'

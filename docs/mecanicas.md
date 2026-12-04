@@ -748,15 +748,14 @@ Datos en `js/datos/reliquias.js`; servidor en `docs/sql/005_reliquias.sql` (+ `d
 - **`ordenarBasico` con `todos` y `alObjetivo`:** `todos` hace actuar a quien lo usa y a todo su equipo, sin marca; `alObjetivo` manda los Básicos de un objetivo al enemigo elegido (si ya no es válido, a otro al azar). Los de área, propios o a un aliado funcionan normal. Con control o el Básico silenciado no actúan.
 
 ## 26. Misiones diarias y Runas de Portal (2026-10-26, `docs/sql/016_misiones_runas.sql`)
-- **Meta:** ~1 Runa de Portal al día por jugador activo.
-- **15 misiones diarias** (se renuevan a medianoche, hora de México; menú → 📜 Misiones, con contador de premios listos). Textos en `js/datos/misiones.js`, que debe coincidir con `public._misiones()`.
+- **Meta:** Runas de Portal escasas (2026-12-04): sin misiones que las den; sobre todo de la Arena (~1 cada 18 victorias) y la liga semanal.
+- **13 misiones diarias** (2026-12-04: la 4 y la 14, que daban Runa de Portal, quedan suspendidas, `docs/sql/049_runas_portal_escasas.sql`) (se renuevan a medianoche, hora de México; menú → 📜 Misiones, con contador de premios listos). Textos en `js/datos/misiones.js`, que debe coincidir con `public._misiones()`.
 
 | # | Misión | Dificultad | Premio |
 |---|---|---|---|
 | 1 | Gana 2 batallas de Campaña | Fácil | 3,000 oro |
 | 2 | Juega 3 combates de Arena | Fácil | 3,000 oro |
 | 3 | Equipa o cambia 1 reliquia | Fácil | 10 Polvo Arcano |
-| 4 | Gana 5 combates de Arena | Fácil | 1 Runa de Portal |
 | 5 | Abre 1 sobre | Media | 20 Polvo Arcano |
 | 6 | Gana 3 etapas de Campaña con 3★ | Media | 10 Fragmentos |
 | 7 | Supera la oleada 20 de la Horda | Media | 20 Trofeos de Orco |
@@ -765,12 +764,11 @@ Datos en `js/datos/reliquias.js`; servidor en `docs/sql/005_reliquias.sql` (+ `d
 | 11 | Ataca al Jefe de Raid 1 vez | Fácil | 3,000 oro |
 | 12 | Reclama 1 cofre del Jefe de Raid | Fácil | 10 Polvo Arcano |
 | 13 | Causa 25,000 de daño o más con una sola llave | Media | 1 Vale de sobre |
-| 14 | Causa 250,000 de daño o más con dos llaves (tus 2 mejores ataques del día) | Difícil | 1 Runa de Portal + 35,000 oro |
 | 15 | Supera la ronda 30 contra el Jefe de Raid | Difícil | 1 Sobre Relics of Power + 25,000 oro |
 | 10 | Completa 10 misiones diarias | Final | 1 Vale de sobre |
 
 - **Contadores en el servidor** (tabla `misiones_diarias`, disparadores): aperturas de sobres (`sobre`, `vale`, `reliquias`), reliquias equipadas, oleada máxima del día en la Horda, ataques de Arena y Arena en vivo terminados; la Campaña suma desde `campana_completar`. La misión final cuenta 10 de las otras (no hace falta cobrarlas antes). Las del Jefe de Raid valen para cualquier jefe y un ataque cuenta si termina con daño (`docs/sql/029_misiones_raid.sql`).
-- **Fuentes de Runa de Portal:** misión 4 (1/día) · misión 14 (1/día) · Arena 3.3% por combate, ganes o pierdas (~1 cada 30; también en vivo, sin aviso en pantalla) · recompensas semanales de liga · regalo inicial de 3. Nada más: ni la Tienda, ni la Campaña, ni los hitos de la Horda dan Runas de Portal (`docs/sql/019_runas_portal_fuentes.sql`).
+- **Fuentes de Runa de Portal** (desde 2026-12-04, `049`): Arena 5.5% solo al ganar (~1 cada 18 victorias; también en vivo, solo el ganador, sin aviso en pantalla) · recompensas semanales de liga · regalo inicial de 3. Nada más: ni la Tienda, ni la Campaña, ni los hitos de la Horda dan Runas de Portal (`docs/sql/019_runas_portal_fuentes.sql`).
 
 ## 27. Juego en segundo plano (2026-10-27)
 - Con la ventana oculta, tapada o minimizada el navegador deja de dibujar y frena los temporizadores de la página. `js/ui/graficos.js` crea un **Worker** (`reloj`) que no sufre ese freno:
