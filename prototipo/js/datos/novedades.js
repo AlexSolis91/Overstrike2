@@ -3,6 +3,12 @@
 // tipo: 'nuevo' (contenido nuevo), 'cambio' (reglas o balance), 'mejora' (interfaz / arreglos)
 export const NOVEDADES = [
   {
+    id: '2026-12-04b', fecha: '4 de diciembre de 2026', titulo: 'Horda en segundo plano',
+    cambios: [
+      { tipo: 'mejora', texto: '⬇️ Horda en segundo plano: durante la Horda toca «Segundo plano» y tu equipo sigue peleando solo mientras abres sobres, revisas tu colección o juegas Campaña, Partida rápida o la Arena contra Defensas. Una ventanita en la esquina muestra la oleada, la vida de tu equipo y tu botín; toca «Ver» para volver a la batalla o «Retirarse» para cobrar. Mientras corre no se puede entrar al Jefe de Raid, a la Arena en vivo ni a desafíos.' },
+    ],
+  },
+  {
     id: '2026-12-04', fecha: '4 de diciembre de 2026', titulo: 'Inosuke',
     cambios: [
       { tipo: 'nuevo', texto: '🐗 Nuevo campeón: Inosuke (Daño · Control), en el sobre Bloodline Awakening. Recibe la mitad del daño de los críticos, se lanza solo contra los enemigos cada vez que alguien los hace sangrar y su Over hace ×2 de daño a quien tiene Sangrado y ×4 a quien tiene Hemorragia.' },

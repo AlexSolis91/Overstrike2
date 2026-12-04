@@ -9,13 +9,14 @@ import { ICONO_RUNA_PORTAL } from '../datos/recompensas.js';
 import { repetirHorda, oleadaGuardada, defsGuardadas, totalDecisiones } from '../motor/hordaReanudar.js';
 import { porId } from '../datos/personajes/index.js';
 import { guardarLocal, leerLocal, borrarLocal } from '../servicios/hordaGuardada.js';
+import { hordaEnFondo } from '../servicios/hordaFondo.js';
 import { activarTip, cartaPosible, hojaTactil, conCursor, ocultarTip, cerrarHoja } from './tipReliquia.js';
 
 import { confirmar, avisar } from './dialogo.js';
 
 const $ = s => document.querySelector(s);
 const ICONO_PORTAL = 'assets/items/runaPortal.png';
-let jugar = null, inv = null, record = 0, recordHist = 0, tipoRanking = 'temporada', error = '', hitos = new Set(), filtro = 'Raro', comprando = false;
+let jugar = null, ver = null, inv = null, record = 0, recordHist = 0, tipoRanking = 'temporada', error = '', hitos = new Set(), filtro = 'Raro', comprando = false;
 let abierta = null;   // partida sin terminar que se puede continuar: { id, g }
 let ranking;   // undefined = cargando · null = falta el SQL 020 · { lista, yo }
 // Tienda de la Horda (docs/sql/011 y 015): precio en Trofeos de Orco por rareza (Épicas: 1 por semana); premios de primera vez
@@ -97,8 +98,8 @@ function pintar() {
         ${record || recordHist ? `<div class="hd-record">🏆 Récord de temporada: oleada ${record || '—'} · Histórico: oleada ${recordHist || '—'}</div>` : ''}
         <p>Oleadas infinitas de 5 orcos, cada una más fuerte. Tu equipo conserva su vida entre oleadas. Retírate cuando quieras: te llevas todo tu botín.</p>
         <div class="hd-acciones">
-          ${abierta ? `<button id="hd-continuar" class="hd-btn">▶️ Continuar partida (oleada ${abierta.g.olas.length})</button>` : ''}
-          <button id="hd-entrar" class="hd-btn" ${sinSesion || !runas || error ? 'disabled' : ''}>${ICONO_RUNA_PORTAL} Abrir portal (1 Runa)</button>
+          ${hordaEnFondo() ? `<button id="hd-ver" class="hd-btn">👁 Ver tu Horda en segundo plano (oleada ${hordaEnFondo().h.n})</button>` : `${abierta ? `<button id="hd-continuar" class="hd-btn">▶️ Continuar partida (oleada ${abierta.g.olas.length})</button>` : ''}
+          <button id="hd-entrar" class="hd-btn" ${sinSesion || !runas || error ? 'disabled' : ''}>${ICONO_RUNA_PORTAL} Abrir portal (1 Runa)</button>`}
         </div>
         ${sinSesion ? '<p>⚠️ Inicia sesión para jugar la Horda.</p>' : error ? `<p>⚠️ ${error}</p>` : !runas ? '<p>No tienes Runas de Portal: gánalas en las Misiones diarias y en la Arena.</p>' : ''}
       </div>
@@ -204,13 +205,15 @@ async function comprar(id, confirmado = false) {
 }
 
 export function iniciarHorda(opc) {
-  jugar = opc.jugar;
+  jugar = opc.jugar; ver = opc.ver;
+  addEventListener('horda-fondo', () => { if (document.body.dataset.pantalla === 'horda') pintar(); });
   $('#hd-volver').addEventListener('click', () => irA('menu'));
   addEventListener('cuenta:cambio', () => revisarPremiosHorda());
   activarTip($('#pantalla-horda'), '.hd-rel', el => cartaPosible(el.dataset.id));
   $('#pantalla-horda').addEventListener('click', e => {
     if (e.target.closest('#hd-entrar')) return entrar();
     if (e.target.closest('#hd-continuar')) return continuar();
+    if (e.target.closest('#hd-ver')) return ver?.();
     const rk = e.target.closest('[data-ranking]'); if (rk) { tipoRanking = rk.dataset.ranking; ranking = undefined; pintar(); return cargarRanking().then(pintar); }
     const f = e.target.closest('.hd-fil'); if (f) { filtro = f.dataset.rz; return pintar(); }
     const card = e.target.closest('.hd-rel');

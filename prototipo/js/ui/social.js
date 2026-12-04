@@ -1,6 +1,7 @@
 // Panel social del menú: jugadores en línea, chat global e individual, y desafíos amistosos en vivo.
 // Realtime da los avisos al instante; social_latido (cada 15 s, o 3 s con un desafío activo) los entrega igual si Realtime falla.
 import * as D from '../servicios/datos.js';
+import { hordaEnFondo } from '../servicios/hordaFondo.js';
 import { supabase } from '../servicios/supabase.js';
 import { perfilActual } from './cuenta.js';
 import { equipoCampana, equipoElegido, irA } from './menu.js';
@@ -235,12 +236,14 @@ function iniciarBatalla(d) {
 }
 async function desafiar(id) {
   if (des) return;
+  if (hordaEnFondo()) return aviso('Tienes una Horda en segundo plano: termínala o retírate para desafiar a alguien.');
   try { const d = await D.desafioEnviar(id, VERSION); alDesafio(d); }
   catch (e) { aviso(mensajeError(e)); latido(); }
 }
 async function responder(aceptar) {
   if (!des) return;
   const id = des.id;
+  if (aceptar && hordaEnFondo()) { aviso('Tienes una Horda en segundo plano: termínala o retírate para aceptar desafíos.'); aceptar = false; }
   $('#desafio-aviso').classList.add('hidden');
   try { const d = await D.desafioResponder(id, aceptar, VERSION); alDesafio(d); }
   catch (e) { soltarDesafio(mensajeError(e)); }

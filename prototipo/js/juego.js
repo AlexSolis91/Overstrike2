@@ -25,6 +25,9 @@ import { oleada, defsOleada, HORDAS } from './datos/horda/horda.js';
 import { iniciarHorda, abrirHorda } from './ui/horda.js';
 import { huellaCombate } from './motor/hordaReanudar.js';
 import { guardarLocal, borrarLocal } from './servicios/hordaGuardada.js';
+import { iniciarFondo, tomarFondo, sumarBotin, hordaEnFondo } from './servicios/hordaFondo.js';
+import { iniciarHordaMini } from './ui/hordaMini.js';
+import { defsGuardadas, oleadaGuardada } from './motor/hordaReanudar.js';
 import { iniciarArena, abrirArena } from './ui/arena.js';
 import { iniciarRaid, abrirRaid } from './ui/raid.js';
 import { iniciarAmbiente, terminarAmbiente, efectoAtaque, almaAlJefe, vueloInvocacion } from './ui/ambiente.js';
@@ -38,7 +41,7 @@ import { supabase } from './servicios/supabase.js';
 import { RELIQUIAS, RAREZAS } from './datos/reliquias.js';
 import { liga } from './datos/arena.js';
 
-import { confirmar, elegirOpcion } from './ui/dialogo.js';
+import { confirmar, elegirOpcion, avisar } from './ui/dialogo.js';
 import { iniciarNovedades, revisarNovedades } from './ui/novedades.js';
 import { iniciarEstadisticas } from './ui/estadisticas.js';
 import { iniciarTutorial, tutorialEnBatalla, finBatallaTutorial } from './ui/tutorial.js';
@@ -101,6 +104,7 @@ async function iniciarPartida(eqJ, eqR, opciones = null) {
     repe: repe ? { lista: repe.decisiones || [], i: 0, ...repe } : null,
     tuto: !!opciones?.tutorial, auto: !repe && !opciones?.tutorial && (!!serie || autoActivo) };   // tuto: batalla guiada del tutorial (sin Auto al empezar)
   setVelocidad(serie ? 2 : velocidad); marcarControles();
+  $('#btn-fondo').classList.toggle('hidden', !ui.horda?.partida);   // Horda: seguir en segundo plano
   ui.pruebas = !opciones && esAdmin();                         // herramienta de pruebas: solo el administrador y solo en Partida rápida
   $('#btn-test').classList.toggle('hidden', !ui.pruebas);
   if (!ui.pruebas) $('#test-panel').classList.add('hidden');
@@ -550,6 +554,7 @@ async function procesar(res) {
   for (const e of res.eventos) { if (esta !== partida) return; await manejar(e); }
   if (esta !== partida) return;
   if (res.fin) return terminar(res.fin);
+  if (ui.horda && ui.alFondo) return pasarAlFondo(false);     // pidió segundo plano: se entrega en este punto seguro (antes de decidir)
   const esp = res.esperando;
   const actor = por(esp.id);
   ui.actual = esp.id; ui.opciones = esp.opciones;
@@ -716,11 +721,11 @@ async function oleadaGanada() {
   }
   if (esta !== partida) return;
   const yaSumada = (h.botinHasta || 0) >= h.n;           // al continuar una partida: esta oleada ya estaba en el botín
-  if (r && !yaSumada) { h.botin.oro += r.oro + (r.hito?.oro || 0); if (r.reliquia) h.botin.reliquias.push(r.reliquia); h.botin.fragmentos += r.fragmentos;
-    h.botin.trofeos = (h.botin.trofeos || 0) + (r.trofeos || 0) + (r.hito?.trofeos || 0); if (r.hito?.epica) h.botin.reliquias.push(r.hito.epica);
-    h.botin.estelar = (h.botin.estelar || 0) + (r.polvo_estelar || 0); h.botinHasta = h.n; }
+  if (r && !yaSumada) sumarBotin(h, r);
   if (h.g && r) { h.g.botin = h.botin; h.g.botinHasta = h.botinHasta; guardarLocal(h.g); guardarEnServidor(h); }
   h.prox = oleada(h.n + 1);
+  h.cobrada = h.n;
+  if (ui.alFondo) return pasarAlFondo(true);
   const item = (img, txt, color = '#374151') => `<div class="hov-item" style="--rc:${color}">${img}${txt}</div>`;
   const rel = r?.reliquia && RELIQUIAS[r.reliquia.reliquia];
   const aviso = h.prox.rango === 'jefe' ? '⚠️ Siguiente: ¡JEFE!' : h.prox.rango === 'miniJefe' ? '⚠️ Siguiente: ¡MINI-JEFE!' : '';
@@ -775,6 +780,35 @@ async function siguienteOleada() {
   await wait(900);
   await anunciar();
   await procesar(res);
+}
+// Segundo plano: la partida sigue sin animaciones (servicios/hordaFondo.js) y aquí se vuelve al menú.
+// entre: la oleada actual ya se ganó y se cobró. Solo en puntos seguros: antes de una decisión o con la oleada cobrada.
+function pasarAlFondo(entre) {
+  const h = ui.horda;
+  pararCuenta(); $('#horda-ov').classList.add('hidden');
+  ui.alFondo = false; ui.horda = null; ui.ocupado = true; ui.miTurno = false;
+  partida++;
+  iniciarFondo({ combate, h, entre, srv: { oleada: D.hordaOleada, guardar: D.hordaGuardar, terminar: D.hordaTerminar } });
+  irA('menu');
+}
+function pedirFondo() {
+  const h = ui.horda;
+  if (!h?.partida || ui.alFondo) return;
+  if (hordaEnFondo()) return void avisar('Ya tienes una Horda en segundo plano.');
+  ui.alFondo = true;
+  $('#btn-fondo').classList.add('on');
+  setHint('⬇️ Pasando la Horda a segundo plano…');
+  const entreOleadas = ui.fin?.ganador === 'jugador' && h.cobrada === h.n && !$('#horda-ov').classList.contains('hidden');
+  if (entreOleadas) return pasarAlFondo(true);
+  if (ui.miTurno && !ui.ocupado) { cancelarObjetivo(); return pasarAlFondo(false); }
+}
+// Ver la Horda de fondo: vuelve a la pantalla de batalla en el punto donde va
+function verHordaFondo() {
+  if (ui?.horda && !ui.fin && document.body.dataset.pantalla === 'partida') return;
+  const t = tomarFondo();
+  if (!t) return;
+  const { combate: c, h } = t, n = h.n, o = oleadaGuardada(h.g, n);
+  jugar(h.g.equipo.map(porId), defsGuardadas(h.g, n), 'construir', { rival: o.opciones, horda: { ...h, rep: { combate: c, r: { esperando: c.esperando, fin: null, eventos: [] }, ronda: c.ronda } } });
 }
 function cerrarHorda() {
   const h = ui.horda;
@@ -1081,6 +1115,7 @@ $('#btn-vel').addEventListener('click', () => {
   velocidad = velocidad === 2 ? 1 : 2; setVelocidad(velocidad); marcarControles();
   try { localStorage.setItem('os2-vel', String(velocidad)); } catch (e) { /* sin almacenamiento */ }
 });
+$('#btn-fondo').addEventListener('click', pedirFondo);
 $('#btn-menu').addEventListener('click', async () => { if (ui.fin || await confirmar('¿Abandonar la partida y volver al menú?')) irA('menu'); });
 $('#menu-full').addEventListener('click', () => $('#btn-full').click());
 $('#test-panel').addEventListener('click', async e => {
@@ -1110,7 +1145,8 @@ document.addEventListener('click', e => { if (e.target.closest('button:not([disa
 iniciarMenu({ jugar: (j, r) => jugar(j, r, document.querySelector('.eq-modo button.on')?.dataset.modo || 'azar'), salirDePartida, abrirCampana, abrirHorda, abrirArena, abrirRaid });
 iniciarRaid({ jugar: (j, r, opciones) => jugar(j, r, 'construir', opciones) });
 iniciarCampana({ jugar: (j, r, opciones) => jugar(j, r, 'construir', opciones) });
-iniciarHorda({ jugar: (j, r, opciones) => jugar(j, r, 'construir', opciones) });
+iniciarHorda({ jugar: (j, r, opciones) => jugar(j, r, 'construir', opciones), ver: verHordaFondo });
+iniciarHordaMini({ ver: verHordaFondo });
 iniciarArena({ jugar: (j, r, opciones) => jugar(j, r, 'construir', opciones) });
 iniciarSocial({ jugar: (j, r, opciones) => jugar(j, r, 'construir', opciones) });
 iniciarNotificaciones();

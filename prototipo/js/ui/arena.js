@@ -2,6 +2,7 @@
 // buscar rival (cuenta regresiva de 10 s; por ahora siempre contra una Defensa jugada por la IA), clasificación de liga,
 // ranking global, historial de defensas y recompensas. El servidor valida y paga (docs/sql/008_arena.sql).
 import { ICONO_RUNA_PORTAL } from '../datos/recompensas.js';
+import { hordaEnFondo } from '../servicios/hordaFondo.js';
 import * as D from '../servicios/datos.js';
 import { perfilActual } from './cuenta.js';
 import { equipoCampana, irA } from './menu.js';
@@ -177,7 +178,7 @@ async function buscar() {
   let n = BUSQUEDA_SEG, cancelado = false;
   caja.addEventListener('click', e => { if (e.target.closest('[data-cancelar]')) { cancelado = true; } });
   buscando = true;
-  let vivo = null, sinVivo = false;
+  let vivo = null, sinVivo = !!hordaEnFondo();   // con la Horda en segundo plano: solo Defensas (sin partidas en vivo)
   while (n > 0 && !cancelado && !vivo) {                     // cada segundo: ¿alguien más busca ahora? → partida en vivo
     try { const m = await D.arenaVivoBuscar(est.ataque, VERSION); if (m?.partida) vivo = m; }
     catch (e) { if (/arena_vivo|function/i.test(e?.message || '')) sinVivo = true; else { caja.remove(); buscando = null; return avisar(D.mensajeError(e)); } }

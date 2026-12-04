@@ -6,13 +6,15 @@ import { sonar } from './audio.js';
 
 const { PIXI, gsap } = window;
 const azar = (a, b) => a + Math.random() * (b - a);
-let A = null;
+let A = null, gen = 0;            // gen: cada inicio o fin cuenta; un inicio que terminó de cargar tarde ya no se monta
 
 export async function iniciarAmbiente({ fondo, nieve = true }) {
   terminarAmbiente();
+  const yo = ++gen;
   const stage = G.app.stage, video = /\.(mp4|webm)$/i.test(fondo) ? await cargarVideo(fondo) : null;
+  if (yo !== gen) { if (video) { video.pause(); video.removeAttribute('src'); video.load(); } return; }   // ya se salió de la partida (o empezó otra)
   const tex = video ? PIXI.Texture.from(video) : await PIXI.Assets.load(fondo);
-  if (A) terminarAmbiente();
+  if (yo !== gen) { if (video) { video.pause(); video.removeAttribute('src'); video.load(); tex.destroy(true); } return; }
   const atras = new PIXI.Container(), frente = new PIXI.Container();
   frente.eventMode = 'none'; atras.eventMode = 'none';
   const img = new PIXI.Sprite(tex); img.anchor.set(.5);
@@ -30,8 +32,9 @@ export async function iniciarAmbiente({ fondo, nieve = true }) {
   });
   frente.addChild(niebla, destello);
   G.bgLayer.visible = false; G.ambLayer.visible = false;
-  A = { atras, frente, img, velo, niebla, destello, copos, video, tex, viento: 0, base: 0, w: 0, h: 0, T: 0 };
-  A.tick = tk => {
+  const a = A = { atras, frente, img, velo, niebla, destello, copos, video, tex, viento: 0, base: 0, w: 0, h: 0, T: 0 };
+  a.tick = tk => {
+    const A = a;                    // siempre su propio ambiente (no el de otra partida)
     const w = G.app.screen.width, h = G.app.screen.height, dt = tk.deltaTime;
     if (w !== A.w || h !== A.h) {
       A.w = w; A.h = h;
@@ -58,6 +61,7 @@ export async function iniciarAmbiente({ fondo, nieve = true }) {
 }
 
 export function terminarAmbiente() {
+  gen++;
   if (!A) return;
   const a = A; A = null;
   gsap.killTweensOf(a); gsap.killTweensOf(a.niebla); gsap.killTweensOf(a.destello);

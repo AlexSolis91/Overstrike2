@@ -1429,3 +1429,22 @@ body.eq-campana .eq-fila[data-lado="rival"] .eq-cargar, .eq-fila.azar .eq-cargar
 .est-camp img { width: 26px; height: 26px; border-radius: 6px; object-fit: cover; vertical-align: middle; margin-right: 8px; }
 .est-tabla tr.poca td { opacity: .45; }
 .est-tabla tbody tr:hover td { background: rgba(255, 255, 255, .04); }
+
+/* Horda en segundo plano (js/ui/hordaMini.js) */
+#horda-mini { position: fixed; left: 12px; bottom: 12px; z-index: 9000; width: 230px; padding: 10px 12px; border: 1px solid #65a30d; border-radius: 10px;
+  background: rgba(10, 14, 22, .95); box-shadow: 0 8px 26px rgba(0, 0, 0, .55); color: #e5e7eb; font: 500 12px Inter, sans-serif; }
+#horda-mini.hidden { display: none; }
+#horda-mini .hm-tit { font: 700 14px Inter, sans-serif; color: #bef264; }
+#horda-mini .hm-sub { margin: 3px 0 6px; color: #cbd5e1; }
+#horda-mini .hm-vidas { display: flex; gap: 4px; margin-bottom: 6px; }
+#horda-mini .hm-vidas i { flex: 1; height: 6px; border-radius: 3px; background: #374151; overflow: hidden; }
+#horda-mini .hm-vidas i b { display: block; height: 100%; background: #22c55e; }
+#horda-mini .hm-vidas i.muerto { background: #7f1d1d; }
+#horda-mini .hm-botin { margin-bottom: 8px; color: #fde68a; }
+#horda-mini .hm-rels { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+#horda-mini .hm-rels img { width: 28px; height: 28px; border: 1px solid var(--rc); border-radius: 5px; }
+#horda-mini .hm-bots { display: flex; gap: 6px; }
+#horda-mini .hm-bots .hd-btn { flex: 1; padding: 6px 4px; font-size: 12px; }
+#horda-mini.mini { width: auto; padding: 6px 10px; cursor: pointer; }
+#horda-mini.mini > :not(.hm-tit) { display: none; }
+#horda-mini.mini .hm-tit { font-size: 12px; }
