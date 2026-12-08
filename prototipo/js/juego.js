@@ -29,6 +29,7 @@ import { iniciarFondo, tomarFondo, sumarBotin, hordaEnFondo } from './servicios/
 import { iniciarHordaMini } from './ui/hordaMini.js';
 import { defsGuardadas, oleadaGuardada } from './motor/hordaReanudar.js';
 import { iniciarArena, abrirArena } from './ui/arena.js';
+import { iniciarPractica, abrirPractica, practicar } from './ui/practica.js';
 import { iniciarRaid, abrirRaid } from './ui/raid.js';
 import { iniciarAmbiente, terminarAmbiente, efectoAtaque, almaAlJefe, vueloInvocacion } from './ui/ambiente.js';
 import { JEFES_RAID, furiaAcumulada, nombreCofre } from './datos/jefes/raid.js';
@@ -92,7 +93,8 @@ async function iniciarPartida(eqJ, eqR, opciones = null) {
   const repe = opciones?.repeticion;                           // repetición de un combate de Arena: los equipos tal como pelearon
   const cuenta = repe ? (repe.inverso ? (repe.equipoDef ? cuentaDesdeServidor(repe.equipoDef) : null) : cuentaDesdeServidor(repe.equipoAtk)) : vivo ? cuentaDesdeServidor(opciones.arena.equipoMio) : opciones?.raid?.equipoMio ? cuentaDesdeServidor(opciones.raid.equipoMio) : hordaG ? cuentaDesdeServidor(hordaG.cuenta) : await cargarCuenta();   // tus estrellas y reliquias pelean contigo
   eqJ = eqJ.map(d => conCuenta(d, cuenta));
-  if (opciones?.arena?.equipoRival) { const cr = cuentaDesdeServidor(opciones.arena.equipoRival); eqR = eqR.map(d => conCuenta(d, cr)); }   // la Defensa de otro jugador con sus estrellas y reliquias
+  const equipoRival = opciones?.arena?.equipoRival || opciones?.practica?.equipoRival;
+  if (equipoRival) { const cr = cuentaDesdeServidor(equipoRival); eqR = eqR.map(d => conCuenta(d, cr)); }   // la Defensa de otro jugador con sus estrellas y reliquias (Arena y Práctica)
   const datosRival = repe && (repe.inverso ? repe.equipoAtk : repe.equipoDef);   // repetición: el equipo de arriba con sus estrellas y reliquias
   if (datosRival) { const cr = cuentaDesdeServidor(datosRival); eqR = eqR.map(d => conCuenta(d, cr)); }
   if (opciones?.practicaArena) eqR = eqR.map(d => conCuenta(d, cuenta));     // práctica de Arena: tu propia Defensa, con tus estrellas y reliquias
@@ -124,7 +126,7 @@ async function iniciarPartida(eqJ, eqR, opciones = null) {
     const atk = { nombre: repe.atacante, poder: repe.poderAtk, titulo: 'Ataque' }, def = { nombre: repe.defensor, poder: repe.poderDef, titulo: 'Defensa' };
     mostrarRivalArena(repe.inverso ? atk : def, repe.inverso ? def : atk);
   }
-  else mostrarRivalArena(opciones?.arena?.rival, opciones?.arena?.yo);
+  else mostrarRivalArena(opciones?.arena?.rival || opciones?.practica?.rival, opciones?.arena?.yo || opciones?.practica?.yo);
   if (rep) restaurarHorda(rep);
   if (vivo) { ui.vivo = conectarVivo(opciones.arena, { alAbandonar: () => abandonoRival() }); ui.auto = false; marcarControles(); }
   else if (ui.raid) { ui.raid.decisiones = []; ui.raid.rnd = crearRng(semillaIA(opciones.semilla)); }
@@ -135,6 +137,7 @@ async function iniciarPartida(eqJ, eqR, opciones = null) {
   else if (repe) { banner(`▶️ Repetición · ${repe.atacante} vs ${repe.defensor}`, { size: 34, color: '#bae6fd', hold: 1.2 }); await wait(1500);
     if (repe.otraVersion) log('⚠️ Esta batalla se jugó con otra versión del juego: la repetición puede verse distinta.', 'sys'); }
   else if (ui.arena?.rival?.nombre) { banner(`⚔️ vs ${ui.arena.rival.nombre}`, { size: 40, color: '#fde68a', hold: 1.2 }); await wait(1500); }
+  else if (opciones?.practica?.rival?.nombre) { banner(`🎯 Práctica vs ${opciones.practica.rival.nombre}`, { size: 36, color: '#fde68a', hold: 1.2 }); await wait(1500); }
   if (ui.tuto) await tutorialEnBatalla('inicio');
   await procesar(rep ? { ...rep.r, eventos: [] } : combate.iniciar());
 }
@@ -960,7 +963,7 @@ function botonesResultado(gano) {
   const h = !!ui.horda, pr = !!ultima?.opciones?.practicaArena, ar = !!ui.arena || pr, rd = !!ui.raid, rp = !!ui.repe;
   $('#ov-revancha').classList.toggle('hidden', h || rd || (ar && !pr)); $('#ov-equipo').classList.toggle('hidden', h || ar || rd || rp);
   $('#ov-siguiente').classList.toggle('hidden', !(camp && gano && siguienteEtapa(camp)));
-  $('#ov-revancha').textContent = camp ? '🔁 Repetir' : rp ? '🔁 Ver otra vez' : '⚔️ Revancha';
+  $('#ov-revancha').textContent = camp ? '🔁 Repetir' : rp ? '🔁 Ver otra vez' : ultima?.opciones?.practica ? '🎯 Otro combate' : '⚔️ Revancha';   // Práctica: otro rival al azar, mismo equipo
   $('#ov-menu').textContent = rp ? (ui.repe.volver === 'arena' ? '🏟️ Arena' : '🏠 Menú') : camp ? '🌀 Portal' : rd ? '👑 Jefe de Raid' : h ? '🧟 Horda' : ar && !ui.arena?.amistoso ? '🏟️ Arena' : '🏠 Menú';
 }
 // Serie de repeticiones: 5 s entre batallas (o lo que aún pida el servidor entre cobros) y lanza la siguiente en Auto ×2
@@ -1091,11 +1094,12 @@ addEventListener('keydown', e => {
   else if (!$('#log-panel').classList.contains('hidden')) alternar('#log-panel', '#btn-log');
   else if (!$('#test-panel').classList.contains('hidden')) alternar('#test-panel', '#btn-test');
 });
-$('#ov-revancha').addEventListener('click', () => { serieT?.(); jugar(ultima.jugador.map(porId), ultima.rival.map(porId), ultima.rivalModo, ultima.opciones ? { ...ultima.opciones, serie: 0 } : null); });
+$('#ov-revancha').addEventListener('click', () => { serieT?.(); if (ultima.opciones?.practica) return void practicar(ultima.jugador.map(porId)); jugar(ultima.jugador.map(porId), ultima.rival.map(porId), ultima.rivalModo, ultima.opciones ? { ...ultima.opciones, serie: 0 } : null); });
 $('#ov-equipo').addEventListener('click', () => {
   serieT?.();
   const c = ultima.opciones?.campana;
   if (c) return elegirEquipoEtapa(c.dif, c.etapa);
+  if (ultima.opciones?.practica) return void abrirPractica(ultima.jugador.map(porId));
   cargarSeleccion(ultima.jugador.map(porId), ultima.rival.map(porId), ultima.rivalModo); irA('equipo');
 });
 $('#ov-menu').addEventListener('click', () => { serieT?.(); serieT = null; irA(ultima.opciones?.repeticion ? ultima.opciones.repeticion.volver || 'menu' : ultima.opciones?.campana ? 'campana' : ultima.opciones?.raid ? 'raid' : ultima.opciones?.horda ? 'horda' : (ultima.opciones?.arena && !ultima.opciones.arena.amistoso) || ultima.opciones?.practicaArena ? 'arena' : 'menu'); });
@@ -1142,7 +1146,8 @@ iniciarMisiones();
 document.addEventListener('click', e => { if (e.target.closest('button:not([disabled]):not(.act.off)')) sonar('clic'); }, true);
 
 // ---------------------------------------------------------------- inicio: menú, o directo a la partida si venimos de "Revancha"/"Jugar"
-iniciarMenu({ jugar: (j, r) => jugar(j, r, document.querySelector('.eq-modo button.on')?.dataset.modo || 'azar'), salirDePartida, abrirCampana, abrirHorda, abrirArena, abrirRaid });
+iniciarMenu({ jugar: (j, r) => jugar(j, r, document.querySelector('.eq-modo button.on')?.dataset.modo || 'azar'), salirDePartida, abrirCampana, abrirHorda, abrirArena, abrirRaid, abrirPractica: () => abrirPractica() });
+iniciarPractica({ jugar: (j, r, o) => jugar(j, r, 'construir', o) });
 iniciarRaid({ jugar: (j, r, opciones) => jugar(j, r, 'construir', opciones) });
 iniciarCampana({ jugar: (j, r, opciones) => jugar(j, r, 'construir', opciones) });
 iniciarHorda({ jugar: (j, r, opciones) => jugar(j, r, 'construir', opciones), ver: verHordaFondo });

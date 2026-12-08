@@ -109,6 +109,8 @@ export const notificaciones = () => rpc('notificaciones_lista');
 export const leerNotificaciones = ids => rpc('notificaciones_leer', { p_ids: ids || null });
 export const arenaPerfil = nombre => rpc('arena_perfil', { p_nombre: nombre });
 export const arenaRepeticion = combate => rpc('arena_repeticion', { p_combate: combate });
+// Práctica (docs/sql/050_modo_practica.sql): la Defensa de Arena de un jugador al azar
+export const practicaRival = () => rpc('practica_rival');
 // Arena en vivo (docs/sql/009_arena_vivo.sql)
 export const arenaVivoBuscar = (ataque, version) => rpc('arena_vivo_buscar', { p_ataque: ataque, p_version: version });
 export const arenaVivoCancelar = () => rpc('arena_vivo_cancelar');

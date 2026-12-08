@@ -3,6 +3,12 @@
 // tipo: 'nuevo' (contenido nuevo), 'cambio' (reglas o balance), 'mejora' (interfaz / arreglos)
 export const NOVEDADES = [
   {
+    id: '2026-12-08', fecha: '8 de diciembre de 2026', titulo: 'Modo Práctica',
+    cambios: [
+      { tipo: 'nuevo', texto: '🎯 Nuevo modo Práctica (en lugar de Multijugador): arma tu equipo o carga uno guardado y pelea contra la defensa de Arena de un jugador al azar, controlada por la IA. Sirve para probar tus equipos: no da recompensas ni cuenta para la Arena ni las misiones.' },
+    ],
+  },
+  {
     id: '2026-12-04d', fecha: '4 de diciembre de 2026', titulo: 'Nueva música de batalla',
     cambios: [
       { tipo: 'mejora', texto: '🎵 8 temas de batalla nuevos (Demon Slayer, Dragon Ball y Star Wars): ahora hay 11 y en cada partida suena uno al azar.' },

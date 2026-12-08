@@ -983,3 +983,9 @@ Datos en `js/datos/reliquias.js`; servidor en `docs/sql/005_reliquias.sql` (+ `d
 - **`bonoContra` como lista**: cada entrada `{ efecto, pct }` que cumpla el objetivo multiplica el daño (p. ej. Corte Ondulante Divino: ×2 con Sangrado, ×4 con Hemorragia).
 - **`sobrante: { contra: [ids] }`**: el daño sobrante solo pasa a un enemigo con alguno de esos efectos; si no hay, se pierde.
 - Inosuke usa el gatillo existente `alEnemigoRecibeEfecto` (Sangrado o Hemorragia, de cualquier fuente, también al convertirse) con `usarMovimiento` `despues` sobre un enemigo al azar, sin límite.
+
+## Modo Práctica (2026-12-08, `docs/sql/050_modo_practica.sql`, `js/ui/practica.js`)
+- Reemplaza al botón "Multijugador" del menú. El jugador arma su equipo (solo campeones propios, con sus estrellas y reliquias) o carga uno guardado.
+- El rival es la **Defensa de Arena de un jugador al azar** (`practica_rival()`: cualquier liga y temporada, Defensa de 5 campeones activos, nunca uno mismo), jugada por la IA con sus estrellas y reliquias. No se ve antes de pelear ni se puede cambiar o elegir.
+- **Sin recompensas:** no crea combate de Arena ni toca puntos, oro, runas, misiones, historial ni notificaciones del rival.
+- Resultados: **🎯 Otro combate** (mismo equipo, otro rival al azar), **Cambiar equipo** y **Menú**.

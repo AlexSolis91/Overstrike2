@@ -18,7 +18,7 @@ const TAM = 5;                                   // los equipos siempre son de 5
 const MODOS = [
   { id: 'rapida', nombre: 'Partida rápida', icono: '⚔️', desc: 'Arma tu equipo y enfrenta a la IA', activo: true },
   { id: 'campana', nombre: 'Campaña', icono: '📜', desc: 'El Portal y el Abismo: 40 etapas y 3 dificultades', activo: true },
-  { id: 'multi', nombre: 'Multijugador', icono: '🌐' },
+  { id: 'practica', nombre: 'Práctica', icono: '🎯', desc: 'Pon a prueba tus equipos contra la defensa de un jugador al azar', activo: true },
   { id: 'hordas', nombre: 'Hordas', icono: '🧟', desc: 'Oleadas sin fin: ¿hasta dónde llegas?', activo: true },
   { id: 'jefe', nombre: 'Jefe de Raid', icono: '👑', desc: 'Todos contra Lich King: reparte daño y gana cofres', activo: true },
   { id: 'arena', nombre: 'Arena', icono: '🏟️', desc: 'Defiende y ataca: sube de liga', activo: true },
@@ -353,12 +353,14 @@ export function presentarVS(eqJ, eqR) {
 
 // ---------------------------------------------------------------- arranque
 let alAbrirCampana = null, alAbrirHorda = null, alAbrirArena = null;
-export function iniciarMenu({ jugar, salirDePartida, abrirCampana, abrirHorda, abrirArena, abrirRaid }) {
-  alJugar = jugar; alSalirDePartida = salirDePartida; alAbrirCampana = abrirCampana; alAbrirHorda = abrirHorda; alAbrirArena = abrirArena; alAbrirRaid = abrirRaid;
+let alAbrirPractica = null;
+export function iniciarMenu({ jugar, salirDePartida, abrirCampana, abrirHorda, abrirArena, abrirRaid, abrirPractica }) {
+  alJugar = jugar; alSalirDePartida = salirDePartida; alAbrirCampana = abrirCampana; alAbrirHorda = abrirHorda; alAbrirArena = abrirArena; alAbrirRaid = abrirRaid; alAbrirPractica = abrirPractica;
   renderMenu();
   $('#menu-modos').addEventListener('click', e => {
     if (e.target.closest('[data-modo="rapida"]')) { E.campana = null; irA('equipo'); }
     if (e.target.closest('[data-modo="campana"]')) irA('campana');
+    if (e.target.closest('[data-modo="practica"]')) alAbrirPractica?.();
     if (e.target.closest('[data-modo="hordas"]')) irA('horda');
     if (e.target.closest('[data-modo="arena"]')) irA('arena');
     if (e.target.closest('[data-modo="jefe"]')) irA('raid');
