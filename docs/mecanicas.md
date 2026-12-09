@@ -989,3 +989,10 @@ Datos en `js/datos/reliquias.js`; servidor en `docs/sql/005_reliquias.sql` (+ `d
 - El rival es la **Defensa de Arena de un jugador al azar** (`practica_rival()`: cualquier liga y temporada, Defensa de 5 campeones activos, nunca uno mismo), jugada por la IA con sus estrellas y reliquias. No se ve antes de pelear ni se puede cambiar o elegir.
 - **Sin recompensas:** no crea combate de Arena ni toca puntos, oro, runas, misiones, historial ni notificaciones del rival.
 - Resultados: **🎯 Otro combate** (mismo equipo, otro rival al azar), **Cambiar equipo** y **Menú**.
+
+## Piezas nuevas (2026-12-09, Proyección Astral de Luke)
+- **Clase de movimiento** (`claseMov`): **AOE** = a todos los enemigos o de área; **MH** = varios golpes; **ST** = un solo golpe.
+- **Pasiva `inmuneMovSegun: { efecto: 'st' | 'mh' | 'aoe' }`**: mientras tenga ese efecto, los movimientos enemigos de esa clase no le hacen daño ni le ponen debuffs (los golpes y los efectos de ese movimiento). El daño por turno (Veneno, Quemadura…) y el daño por efecto sí le entran. Luke: Provocación → ST, Mega Provocación → AOE (reemplaza a `inmuneCon`).
+- **`formaAzar { extras: { forma: acción } }`**: quien recibe esa forma ejecuta además esa acción (Proyección Astral: Djem So usa un ataque disponible al azar, Soresu marca `bloqueoDoble`, Ataru gana Anticipar 1 ronda).
+- **Marca `bloqueoDoble`**: duplica el Bloqueo (tope 50%) mientras dure.
+- **`usarMovimiento { categoria: 'disponible', ofensivo: true }`**: solo entre los que golpean enemigos.

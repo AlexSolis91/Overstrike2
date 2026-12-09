@@ -232,6 +232,8 @@ const EFECTOS = {
     desc: 'Postura activa de un ciclo (p. ej. los Seis Caminos de Pain): cambia al inicio de cada uno de sus turnos y le da un efecto distinto. No se puede disipar.' },
   expuesto: { nombre: 'Expuesto', icono: '🎯', color: 0xfca5a5, tipo: 'debuff', tags: ['Estadística'],
     desc: `Recibe +${p(DEBUFFS.expuesto)} de daño de golpes y daño por efecto (después de la Armadura).` },
+  bloqueoDoble: { nombre: 'Soresu Astral', icono: '🛡️', color: 0x60a5fa, tipo: 'marca', tags: ['Marca'], noDisipable: true,
+    desc: 'Forma Soresu dada por la Proyección Astral de Luke: duplica su Bloqueo (nunca pasa del 50%) mientras dure. No se disipa ni se limpia.' },
   rival:   { nombre: 'Rival', icono: '👑', color: 0xfbbf24, tipo: 'marca', tags: ['Marca'], noDisipable: true,
     desc: 'Marca de Vegeta: recibe más daño de él y cada movimiento que usa le da Orgullo. No es un debuff: no se limpia ni cuenta como debuff.' },
   marcaDemonio: { nombre: 'Marca del Demonio', icono: '😈', color: 0x7c3aed, tipo: 'marca', tags: ['Marca'], noDisipable: true, acumulaDano: true,
@@ -779,8 +781,9 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
       for (const [k, v] of Object.entries(php.bono)) sec[k] = (sec[k] || 0) + v * tramos;
     }
     if (todo !== 1) for (const k of Object.keys(sec)) sec[k] *= todo;
-    const mb = p.pasiva?.multiplicaBloqueo;             // pasiva: multiplica su Bloqueo total (nunca pasa del tope; p. ej. Luke ×2)
-    if (mb && capas.buffs) sec.block = Math.min((sec.block || 0) * mb, TOPES.block);
+    // pasiva: multiplica su Bloqueo total (nunca pasa del tope; p. ej. Luke ×2) · marca "bloqueoDoble": ×2 mientras dure (p. ej. Soresu de Proyección Astral)
+    const mb = (p.pasiva?.multiplicaBloqueo || 1) * (p.estados?.some(e => e.id === 'bloqueoDoble') ? 2 : 1);
+    if (mb !== 1 && capas.buffs) sec.block = Math.min((sec.block || 0) * mb, TOPES.block);
     return {
       hp: (b.hp + flat.hp) * (1 + pct.hp) * todo,
       dmg: (b.dmg + flat.dmg) * (1 + pct.dmg) * todo,
@@ -1455,6 +1458,12 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
   // pasiva "inmuneGolpes": no recibe daño de golpes de movimientos de un objetivo ni multigolpe (los de área, DoT y daño por efecto sí),
   // mientras viva algún aliado suyo. Los efectos de esos golpes sí le entran. P. ej. Nakime
   const inmuneGolpe = (t, mov) => !!t.pasiva?.inmuneGolpes && !t.muerto && mov.objetivo !== 'todosEnemigos' && !mov.area && aliadosDe(t).some(x => x !== t);
+  // Clase de un movimiento: 'aoe' (a todos los enemigos o de área), 'mh' (varios golpes) o 'st' (un solo golpe)
+  const claseMov = mov => mov.objetivo === 'todosEnemigos' || mov.area ? 'aoe' : (mov.golpes || 1) > 1 ? 'mh' : 'st';
+  // pasiva "inmuneMovSegun { efecto: clase }": mientras tenga ese efecto, los movimientos enemigos de esa clase no le hacen daño
+  // ni le ponen debuffs (DoT y daño por efecto sí). P. ej. Luke: Provocación → ST, Mega Provocación → AOE
+  const inmuneMov = (t, mov, a) => !!t.pasiva?.inmuneMovSegun && !!mov && !t.muerto && a && a.lado !== t.lado
+    && Object.entries(t.pasiva.inmuneMovSegun).some(([id, clase]) => get(t, id) && claseMov(mov) === clase);
   function repartir(t, d, pen) {
     if (intocable(t)) { emitir('inmune', { a: t.uid, texto: 'Intocable' }); return { aHp: 0, aEsc: 0 }; }
     let aHp = d * Math.min(pen, 1), aEsc = d - aHp;
@@ -1580,7 +1589,7 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
     if (get(t, 'weaken')) d *= 1 + DEBUFFS.debilitar;
     if (get(t, 'expuesto')) d *= 1 + DEBUFFS.expuesto;
     d *= 1 - reduccion(t, 'golpe');
-    const sinDano = inmuneGolpe(t, mov);
+    const sinDano = inmuneGolpe(t, mov) || inmuneMov(t, S.movActual?.mov || mov, a);
     if (sinDano) { d = 0; emitir('inmune', { a: t.uid, texto: 'Inmune' }); }
     // pasiva "absorbeCriticos": un aliado de t recibe el 100% de un golpe crítico en su lugar, con su propia Armadura, y gana un bono permanente
     const abs = critico && t.lado !== a.lado && aliadosDe(t).find(x => x !== t && !x.muerto && x.pasiva?.absorbeCriticos && !conControl(x));
@@ -1993,7 +2002,7 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
     }
     const sa = stats(a);
     const def = EFECTOS[acc.id];
-    if (def.tipo === 'debuff' && inmuneCon(t)) { emitir('inmune', { a: t.uid, texto: 'Inmune' }); return; }
+    if (def.tipo === 'debuff' && (inmuneCon(t) || (S.movActual && inmuneMov(t, S.movActual.mov, S.movActual.a)))) { emitir('inmune', { a: t.uid, texto: 'Inmune' }); return; }
     if (def.tipo === 'buff' && get(t, 'blockBuffs')) { emitir('sinEfecto', { a: t.uid, texto: '🚫 Buffs bloqueados' }); return; }
     let texto = def.nombre, id = acc.id;
     const antes = new Set(t.estados);
@@ -2363,7 +2372,7 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
           break;
         }
         case 'eliminarSiHp':           // elimina al instante al objetivo si le queda menos de ese % de HP, igual que "ejecutar". Nunca a jefes ni mini-jefes
-          if (t.jefe || t.barra || t.hp >= acc.hpMenor * maxHp(t) || (ctx.mov && inmuneGolpe(t, ctx.mov))) break;
+          if (t.jefe || t.barra || t.hp >= acc.hpMenor * maxHp(t) || (ctx.mov && (inmuneGolpe(t, ctx.mov) || inmuneMov(t, ctx.mov, a)))) break;
           emitir('bonoVisible', { a: t.uid, texto: acc.texto || '☠️ ¡Ejecutado!' }, t);
           t.ultimoDanoDe = a; t.hp = 0;
           morir(t, a, true);
@@ -2444,7 +2453,11 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
         }
         case 'formaAzar': {                // una forma al azar del ejecutor (p. ej. Proyección Astral de Luke a cada aliado)
           const l = Object.keys(a.pasiva?.formas || {});
-          if (l.length) aplicarForma(a, t, rng.elegir(l));
+          if (!l.length || t.muerto) break;
+          const f = rng.elegir(l);
+          aplicarForma(a, t, f);
+          const ex = acc.extras?.[f];        // extras { forma: acción }: algo más para quien recibe esa forma (lo ejecuta él mismo)
+          if (ex && !t.muerto) ejecutarAccion(t, ex.a ? ex : { ...ex, a: 'propio' }, { objetivo: t, ejecutor: t });
           break;
         }
         case 'golpesPorConteo': {            // un golpe a un enemigo al azar por cada unidad contada (p. ej. debuffs limpiados)
@@ -2669,7 +2682,9 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
         }
         case 'usarMovimiento': {            // usa uno de sus movimientos sobre el objetivo (funciona igual que el normal)
           // categoria 'disponible': uno al azar entre los que no están en cooldown ni silenciados (y que la IA usaría)
-          const mov = acc.categoria === 'disponible' ? rng.elegir(a.movimientos.filter(m => !(a.cds[m.categoria] > 0) && !movBloqueado(a, m.categoria) && movimientoConviene(a, m)))
+          // ofensivo: solo los que golpean enemigos
+          const mov = acc.categoria === 'disponible' ? rng.elegir(a.movimientos.filter(m => !(a.cds[m.categoria] > 0) && !movBloqueado(a, m.categoria) && movimientoConviene(a, m)
+              && (!acc.ofensivo || ['enemigo', 'azar', 'todosEnemigos'].includes(m.objetivo))))
             : a.movimientos.find(m => m.categoria === acc.categoria);
           const usar = d => {
             if (!mov || a.muerto || !d || d.muerto || movBloqueado(a, mov.categoria)) return;
@@ -3188,8 +3203,9 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
       const invocacionesAntes = todos(a, 'summon').length;    // invocaciones activas al ejecutar el movimiento
       const vivosAlEmpezar = new Set(objetivos.filter(t => !t.muerto));
       const previos = principal ? clonar(principal.estados) : [];    // para Propagar aunque el objetivo muera
-      const miMovId = movId, movEnCursoAntes = S.movEnCurso;   // las Bombas que ponga este movimiento llevan su id (detonar soloDelMovimiento)
+      const miMovId = movId, movEnCursoAntes = S.movEnCurso, movActualAntes = S.movActual;   // las Bombas que ponga este movimiento llevan su id (detonar soloDelMovimiento)
       S.movEnCurso = miMovId;
+      S.movActual = { mov, a };                    // movimiento en curso y quien lo usa (inmuneMovSegun: sus golpes y debuffs)
       const c = { ...ctx, acum: { dano: 0, tenian: new Set() },
         bombasPrevias: new Set(enemigosDe(a).flatMap(x => todos(x, 'bomb'))), bombasPotenciadas: new Set() };   // pasiva "potenciaBombas"
       const factorBombasAntes = S.factorBombas;      // movimiento "potenciaBombas": las Bombas que estallen durante él hacen ×factor
@@ -3245,6 +3261,7 @@ function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(), rival:
       S.factorBombas = factorBombasAntes;
       S.detonaciones = detonacionesAntes;
       S.movEnCurso = movEnCursoAntes;
+      S.movActual = movActualAntes;
       const fa = a.faseActiva;                         // ciclo: efecto final de la fase activa (solo en su turno, con su propio movimiento)
       if (fa?.alFinal && S.actual === a && !ctx.forzado && !ctx.reaccion && !mov.recorreCiclo && !a.muerto) {
         const dest = mov.objetivo === 'enemigo' && principal && !principal.muerto && principal.lado !== a.lado ? principal : rng.elegir(sobrevivientes);
@@ -8995,10 +9012,12 @@ const { espacios } = __m["datos/reliquias.js"];
 
 // Ficha oficial (2026-11-10, kit del usuario). Luke Skywalker, el Último Jedi (Star Wars). Tanque · Soporte: duplica su
 // Bloqueo (tope 50%) y al inicio de su turno elige una forma de combate (Djem So, Soresu o Ataru) que dura una ronda completa.
-// Cura, limpia y castiga por cada debuff limpiado. Su Over (Proyección Astral) lo vuelve inmune mientras tenga Provocación
-// y Mega Provocación, y da una forma al azar a cada aliado. Líder: Una Nueva Esperanza (+5% HP máx. por debuff recibido, sin tope).
+// Cura, limpia y castiga por cada debuff limpiado. Su Over (Proyección Astral) le da Provocación (inmune a ataques ST) y Mega
+// Provocación (inmune a AOE) y una forma al azar con un extra a cada aliado. Líder: Una Nueva Esperanza (+5% HP máx. por debuff recibido, sin tope).
 // Sim 2026-11-10 (IA con forma automática): 62.8% vs azar; 72.3% como líder. El usuario pidió no bajarlo sin preguntar.
 // 2026-11-11: las formas duran una ronda completa (antes se perdían si actuaba último): 68.4% vs azar; 74.9% como líder.
+// 2026-12-09 (usuario): Proyección Astral con 75% de cada Provocación; Provocación lo hace inmune a movimientos ST y Mega Provocación
+// a los AOE (golpes y sus debuffs); las formas que da suman extras: Djem So ataca, Soresu duplica Bloqueo, Ataru gana Anticipar.
 const UNA_RONDA = { dur: 1 };   // elegida en su turno: dura una ronda completa (hasta que elija otra forma o termine la ronda siguiente)
 const FORMAS = {
   djemSo: { nombre: 'Djem So', icono: '⚔️', desc: 'Letalidad y Frenesí',
@@ -9033,7 +9052,7 @@ __e.default = {
     accion: { tipo: 'reducirCooldown', cantidad: 1, categorias: ['over'], a: 'propio' },
     formas: FORMAS,
     formaAuto: { herido: 'soresu', ataque: 'djemSo', normal: 'ataru' },
-    inmuneCon: ['taunt', 'megaTaunt'],
+    inmuneMovSegun: { taunt: 'st', megaTaunt: 'aoe' },   // Provocación: inmune a movimientos ST · Mega Provocación: a los AOE
   },
   movimientos: [
     {
@@ -9051,11 +9070,15 @@ __e.default = {
     },
     {
       categoria: 'over', nombre: 'Proyección Astral', objetivo: 'propio', estilo: 'support', color: 0x22c55e, cd: 10,
-      desc: 'Gana Provocación y Mega Provocación (1 ronda). Mientras tenga ambas es inmune a todo daño y a los debuffs. Da a cada aliado una forma al azar: Djem So, Soresu o Ataru.',
+      desc: '75% de probabilidad de ganar Provocación y 75% de ganar Mega Provocación (1 ronda). Con Provocación es inmune al daño y a los debuffs de los movimientos ST (un solo golpe) de los enemigos; con Mega Provocación, a los de los movimientos AOE. Da a cada aliado una forma al azar: con Djem So usa al instante un ataque disponible al azar; con Soresu duplica su Bloqueo (1 ronda); con Ataru gana Anticipar (1 ronda).',
       efectos: [
-        { cuando: 'final', accion: { tipo: 'efecto', id: 'taunt', dur: 1, a: 'propio' } },
-        { cuando: 'final', accion: { tipo: 'efecto', id: 'megaTaunt', dur: 1, a: 'propio' } },
-        { cuando: 'final', accion: { tipo: 'formaAzar', a: 'todosAliados' } },
+        { cuando: 'final', accion: { tipo: 'efecto', id: 'taunt', dur: 1, prob: .75, a: 'propio' } },
+        { cuando: 'final', accion: { tipo: 'efecto', id: 'megaTaunt', dur: 1, prob: .75, a: 'propio' } },
+        { cuando: 'final', accion: { tipo: 'formaAzar', a: 'todosAliados', extras: {
+          djemSo: { tipo: 'usarMovimiento', categoria: 'disponible', ofensivo: true, gastaCooldown: true, despues: true, a: { azar: 1 } },
+          soresu: { tipo: 'marcar', marca: 'bloqueoDoble', dur: 1 },
+          ataru: { tipo: 'efecto', id: 'anticipar', dur: 1 },
+        } } },
       ],
     },
   ],
@@ -9955,7 +9978,7 @@ const COFRES_RAID = [
 const nombreCofre = n => COFRES_RAID[n - 1]?.nombre || `Cofre ${n}`;
 const imgCofre = (n, clase = '') => COFRES_RAID[n - 1]?.imagen ? `<img class="${clase}" src="${COFRES_RAID[n - 1].imagen}" alt="">` : `<span class="${clase} sin">🧰</span>`;
 
-const REGLAS_RAID = 36;
+const REGLAS_RAID = 37;
 // La Hemorragia crece 10 veces más lento contra un jefe: +0.1 puntos por golpe en vez de +1
 const CRECE_HEMO_RAID = .1;
 // Cuánto pega el jefe en cada dificultad (dmg), Polvo Estelar que da un cofre si sale (estelar) y cuánta Resistencia gana sobre la suya (res: +25 puntos por nivel;

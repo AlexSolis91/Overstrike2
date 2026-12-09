@@ -181,8 +181,9 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
       for (const [k, v] of Object.entries(php.bono)) sec[k] = (sec[k] || 0) + v * tramos;
     }
     if (todo !== 1) for (const k of Object.keys(sec)) sec[k] *= todo;
-    const mb = p.pasiva?.multiplicaBloqueo;             // pasiva: multiplica su Bloqueo total (nunca pasa del tope; p. ej. Luke ×2)
-    if (mb && capas.buffs) sec.block = Math.min((sec.block || 0) * mb, TOPES.block);
+    // pasiva: multiplica su Bloqueo total (nunca pasa del tope; p. ej. Luke ×2) · marca "bloqueoDoble": ×2 mientras dure (p. ej. Soresu de Proyección Astral)
+    const mb = (p.pasiva?.multiplicaBloqueo || 1) * (p.estados?.some(e => e.id === 'bloqueoDoble') ? 2 : 1);
+    if (mb !== 1 && capas.buffs) sec.block = Math.min((sec.block || 0) * mb, TOPES.block);
     return {
       hp: (b.hp + flat.hp) * (1 + pct.hp) * todo,
       dmg: (b.dmg + flat.dmg) * (1 + pct.dmg) * todo,
@@ -857,6 +858,12 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
   // pasiva "inmuneGolpes": no recibe daño de golpes de movimientos de un objetivo ni multigolpe (los de área, DoT y daño por efecto sí),
   // mientras viva algún aliado suyo. Los efectos de esos golpes sí le entran. P. ej. Nakime
   const inmuneGolpe = (t, mov) => !!t.pasiva?.inmuneGolpes && !t.muerto && mov.objetivo !== 'todosEnemigos' && !mov.area && aliadosDe(t).some(x => x !== t);
+  // Clase de un movimiento: 'aoe' (a todos los enemigos o de área), 'mh' (varios golpes) o 'st' (un solo golpe)
+  const claseMov = mov => mov.objetivo === 'todosEnemigos' || mov.area ? 'aoe' : (mov.golpes || 1) > 1 ? 'mh' : 'st';
+  // pasiva "inmuneMovSegun { efecto: clase }": mientras tenga ese efecto, los movimientos enemigos de esa clase no le hacen daño
+  // ni le ponen debuffs (DoT y daño por efecto sí). P. ej. Luke: Provocación → ST, Mega Provocación → AOE
+  const inmuneMov = (t, mov, a) => !!t.pasiva?.inmuneMovSegun && !!mov && !t.muerto && a && a.lado !== t.lado
+    && Object.entries(t.pasiva.inmuneMovSegun).some(([id, clase]) => get(t, id) && claseMov(mov) === clase);
   function repartir(t, d, pen) {
     if (intocable(t)) { emitir('inmune', { a: t.uid, texto: 'Intocable' }); return { aHp: 0, aEsc: 0 }; }
     let aHp = d * Math.min(pen, 1), aEsc = d - aHp;
@@ -982,7 +989,7 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
     if (get(t, 'weaken')) d *= 1 + DEBUFFS.debilitar;
     if (get(t, 'expuesto')) d *= 1 + DEBUFFS.expuesto;
     d *= 1 - reduccion(t, 'golpe');
-    const sinDano = inmuneGolpe(t, mov);
+    const sinDano = inmuneGolpe(t, mov) || inmuneMov(t, S.movActual?.mov || mov, a);
     if (sinDano) { d = 0; emitir('inmune', { a: t.uid, texto: 'Inmune' }); }
     // pasiva "absorbeCriticos": un aliado de t recibe el 100% de un golpe crítico en su lugar, con su propia Armadura, y gana un bono permanente
     const abs = critico && t.lado !== a.lado && aliadosDe(t).find(x => x !== t && !x.muerto && x.pasiva?.absorbeCriticos && !conControl(x));
@@ -1395,7 +1402,7 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
     }
     const sa = stats(a);
     const def = EFECTOS[acc.id];
-    if (def.tipo === 'debuff' && inmuneCon(t)) { emitir('inmune', { a: t.uid, texto: 'Inmune' }); return; }
+    if (def.tipo === 'debuff' && (inmuneCon(t) || (S.movActual && inmuneMov(t, S.movActual.mov, S.movActual.a)))) { emitir('inmune', { a: t.uid, texto: 'Inmune' }); return; }
     if (def.tipo === 'buff' && get(t, 'blockBuffs')) { emitir('sinEfecto', { a: t.uid, texto: '🚫 Buffs bloqueados' }); return; }
     let texto = def.nombre, id = acc.id;
     const antes = new Set(t.estados);
@@ -1765,7 +1772,7 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
           break;
         }
         case 'eliminarSiHp':           // elimina al instante al objetivo si le queda menos de ese % de HP, igual que "ejecutar". Nunca a jefes ni mini-jefes
-          if (t.jefe || t.barra || t.hp >= acc.hpMenor * maxHp(t) || (ctx.mov && inmuneGolpe(t, ctx.mov))) break;
+          if (t.jefe || t.barra || t.hp >= acc.hpMenor * maxHp(t) || (ctx.mov && (inmuneGolpe(t, ctx.mov) || inmuneMov(t, ctx.mov, a)))) break;
           emitir('bonoVisible', { a: t.uid, texto: acc.texto || '☠️ ¡Ejecutado!' }, t);
           t.ultimoDanoDe = a; t.hp = 0;
           morir(t, a, true);
@@ -1846,7 +1853,11 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
         }
         case 'formaAzar': {                // una forma al azar del ejecutor (p. ej. Proyección Astral de Luke a cada aliado)
           const l = Object.keys(a.pasiva?.formas || {});
-          if (l.length) aplicarForma(a, t, rng.elegir(l));
+          if (!l.length || t.muerto) break;
+          const f = rng.elegir(l);
+          aplicarForma(a, t, f);
+          const ex = acc.extras?.[f];        // extras { forma: acción }: algo más para quien recibe esa forma (lo ejecuta él mismo)
+          if (ex && !t.muerto) ejecutarAccion(t, ex.a ? ex : { ...ex, a: 'propio' }, { objetivo: t, ejecutor: t });
           break;
         }
         case 'golpesPorConteo': {            // un golpe a un enemigo al azar por cada unidad contada (p. ej. debuffs limpiados)
@@ -2071,7 +2082,9 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
         }
         case 'usarMovimiento': {            // usa uno de sus movimientos sobre el objetivo (funciona igual que el normal)
           // categoria 'disponible': uno al azar entre los que no están en cooldown ni silenciados (y que la IA usaría)
-          const mov = acc.categoria === 'disponible' ? rng.elegir(a.movimientos.filter(m => !(a.cds[m.categoria] > 0) && !movBloqueado(a, m.categoria) && movimientoConviene(a, m)))
+          // ofensivo: solo los que golpean enemigos
+          const mov = acc.categoria === 'disponible' ? rng.elegir(a.movimientos.filter(m => !(a.cds[m.categoria] > 0) && !movBloqueado(a, m.categoria) && movimientoConviene(a, m)
+              && (!acc.ofensivo || ['enemigo', 'azar', 'todosEnemigos'].includes(m.objetivo))))
             : a.movimientos.find(m => m.categoria === acc.categoria);
           const usar = d => {
             if (!mov || a.muerto || !d || d.muerto || movBloqueado(a, mov.categoria)) return;
@@ -2590,8 +2603,9 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
       const invocacionesAntes = todos(a, 'summon').length;    // invocaciones activas al ejecutar el movimiento
       const vivosAlEmpezar = new Set(objetivos.filter(t => !t.muerto));
       const previos = principal ? clonar(principal.estados) : [];    // para Propagar aunque el objetivo muera
-      const miMovId = movId, movEnCursoAntes = S.movEnCurso;   // las Bombas que ponga este movimiento llevan su id (detonar soloDelMovimiento)
+      const miMovId = movId, movEnCursoAntes = S.movEnCurso, movActualAntes = S.movActual;   // las Bombas que ponga este movimiento llevan su id (detonar soloDelMovimiento)
       S.movEnCurso = miMovId;
+      S.movActual = { mov, a };                    // movimiento en curso y quien lo usa (inmuneMovSegun: sus golpes y debuffs)
       const c = { ...ctx, acum: { dano: 0, tenian: new Set() },
         bombasPrevias: new Set(enemigosDe(a).flatMap(x => todos(x, 'bomb'))), bombasPotenciadas: new Set() };   // pasiva "potenciaBombas"
       const factorBombasAntes = S.factorBombas;      // movimiento "potenciaBombas": las Bombas que estallen durante él hacen ×factor
@@ -2647,6 +2661,7 @@ export function crearCombate({ equipoJugador, equipoRival, semilla = Date.now(),
       S.factorBombas = factorBombasAntes;
       S.detonaciones = detonacionesAntes;
       S.movEnCurso = movEnCursoAntes;
+      S.movActual = movActualAntes;
       const fa = a.faseActiva;                         // ciclo: efecto final de la fase activa (solo en su turno, con su propio movimiento)
       if (fa?.alFinal && S.actual === a && !ctx.forzado && !ctx.reaccion && !mov.recorreCiclo && !a.muerto) {
         const dest = mov.objetivo === 'enemigo' && principal && !principal.muerto && principal.lado !== a.lado ? principal : rng.elegir(sobrevivientes);

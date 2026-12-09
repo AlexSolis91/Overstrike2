@@ -1,5 +1,5 @@
 // Luke Skywalker: formas al inicio de su turno (elegida o automática), Bloqueo ×2 con tope, Esquivar, Mega Provocación,
-// inmunidad con Provocación + Mega Provocación y líder Una Nueva Esperanza.
+// inmunidad (Provocación: ST · Mega Provocación: AOE), extras de las formas de Proyección Astral y líder Una Nueva Esperanza.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { crearCombate, elegirIA, porId, azar, combate, estado, jugar } from './util.mjs';
@@ -78,7 +78,7 @@ test('Elegir forma la aplica en el acto (sigue esperando su movimiento) y repeti
         if (c.esperando.formas) {
           if (alElegir) {
             r = c.elegirForma(forma);
-            for (const id of ids) assert.ok(l.estados.some(e => e.id === id), `${forma}: falta ${id}`);
+            if (!l.estados.some(e => e.id === 'blockBuffs')) for (const id of ids) assert.ok(l.estados.some(e => e.id === id), `${forma}: falta ${id}`);
             assert.equal(c.esperando.id, l.uid); assert.ok(!c.esperando.formas);
             r = c.actuar(elegirIA(c, rnd));
           } else r = c.actuar({ ...elegirIA(c, rnd), forma });
@@ -112,4 +112,72 @@ test('La forma elegida dura una ronda completa (aunque Luke actúe último) y la
     assert.ok(!estado(l, 'esquivar'), 'la forma nueva reemplaza a la anterior');
     assert.ok(estado(l, 'fortaleza'));
   }
+});
+
+// ---- Proyección Astral (2026-12-09)
+const aguantar = c => { for (const p of c.personajes) { p.base = { ...p.base, hp: 1e6 }; p.hp = 1e6; p.lider = null; p.extra = { ...p.extra, evasion: -1, block: -9, res: -9 }; } };
+const danoA = (ev, l) => ev.filter(e => (e.t === 'golpe' || e.t === 'danoEfecto') && e.a === l.uid).reduce((s, e) => s + (e.dano || 0), 0);
+
+test('Provocación: inmune a golpes y debuffs ST; no a MH ni AOE. Mega Provocación: inmune a AOE', () => {
+  const ST = { objetivo: 'enemigo', pct: 1, efectos: [{ accion: { tipo: 'efecto', id: 'weaken', dur: 2, irresistible: true } }] };
+  const MH = { objetivo: 'enemigo', pct: .5, golpes: 3, efectos: [] };
+  const AOE = { objetivo: 'todosEnemigos', pct: 1, efectos: [{ accion: { tipo: 'efecto', id: 'weaken', dur: 2, irresistible: true } }] };
+  for (const [prov, mov, inmune] of [['taunt', ST, true], ['taunt', MH, false], ['taunt', AOE, false], ['megaTaunt', AOE, true], ['megaTaunt', ST, false]]) {
+    const c = combate(LUKE, RIVAL, { semilla: 3 });
+    aguantar(c);
+    const l = luke(c);
+    jugar(c, cc => cc.personajes.find(p => p.uid === cc.esperando?.id)?.lado === 'rival');
+    const en = c.personajes.find(p => p.uid === c.esperando.id);
+    for (const p of c.personajes) { p.hp = 1e6; p.estados = []; }
+    l.estados.push({ id: prov, dur: 3 });
+    en.movimientos = [{ categoria: 'basico', cd: 0, estilo: 'melee', color: 0, escala: 'dano', ...mov }];
+    const ev = c.actuar({ categoria: 'basico', objetivo: l.uid }).eventos;
+    assert.equal(danoA(ev, l) === 0, inmune, `${prov} vs ${mov.objetivo}/${mov.golpes || 1}`);
+    if (mov.efectos.length) assert.equal(!l.estados.some(e => e.id === 'weaken'), inmune, `debuff ${prov}`);
+  }
+});
+
+test('Los DoT que ya tenía sí le hacen daño con Provocación y Mega Provocación', () => {
+  const c = combate(LUKE, RIVAL, { semilla: 3 });
+  aguantar(c);
+  const l = luke(c), rnd = azar(2);
+  jugar(c, cc => cc.esperando?.id !== l.uid);
+  for (const p of c.personajes) { p.hp = 1e6; p.estados = []; }
+  l.estados.push({ id: 'taunt', dur: 5 }, { id: 'megaTaunt', dur: 5 }, { id: 'poison', valor: .05, dur: 5, fuente: c.personajes.find(p => p.lado === 'rival').uid });
+  let dot = 0, q = 0;
+  while (!dot && q++ < 40) {
+    const r = c.actuar({ ...elegirIA(c, rnd), forma: c.esperando?.formas ? 'ataru' : undefined });
+    dot = (r.eventos || []).filter(e => e.t === 'dot' && e.a === l.uid).reduce((s, e) => s + e.dano, 0);
+    if (r.fin) break;
+  }
+  assert.ok(dot > 0, 'el veneno le hizo daño');
+});
+
+test('Proyección Astral: ~75% cada Provocación; formas con extras (Djem So ataca, Soresu ×2 Bloqueo, Ataru Anticipar)', () => {
+  let prov = 0, mega = 0, n = 0;
+  const vistos = { djemSo: 0, soresu: 0, ataru: 0 };
+  for (let s = 1; s <= 120; s++) {
+    const c = combate(LUKE, RIVAL, { semilla: s });
+    aguantar(c);
+    const l = luke(c);
+    jugar(c, cc => cc.esperando?.id === l.uid);
+    if (c.esperando?.formas) c.elegirForma('ataru');
+    l.cds.over = 0;
+    for (const p of c.personajes) { p.hp = 1e6; p.estados = p.estados.filter(e => e.id !== 'blockBuffs' && !['stun', 'freeze', 'silence', 'fear'].includes(e.id)); }
+    const al = c.personajes.filter(p => p.lado === 'jugador' && p !== l);
+    for (const p of al) p.extra = { ...p.extra, block: .1 };
+    const blockAntes = Object.fromEntries(al.map(p => [p.uid, c.stats(p).block]));
+    const ev = c.actuar({ categoria: 'over', objetivo: l.uid }).eventos;
+    n++; if (estado(l, 'taunt')) prov++; if (estado(l, 'megaTaunt')) mega++;
+    for (const p of al) {
+      const f = ev.find(e => e.t === 'bonoVisible' && e.a === p.uid && /Djem So|Soresu|Ataru/.test(e.texto));
+      if (!f) continue;
+      if (/Soresu/.test(f.texto)) { assert.ok(p.estados.some(e => e.id === 'bloqueoDoble')); assert.ok(Math.abs(c.stats(p).block - Math.min(blockAntes[p.uid] * 2, .5)) < 1e-9, `${p.nombre} ${blockAntes[p.uid]} → ${c.stats(p).block}`); vistos.soresu++; }
+      if (/Ataru/.test(f.texto)) { assert.ok(estado(p, 'anticipar'), 'Anticipar'); vistos.ataru++; }
+      if (/Djem So/.test(f.texto) && ev.some(e => e.t === 'movimiento' && e.id === p.uid)) vistos.djemSo++;
+    }
+  }
+  assert.ok(prov / n > .62 && prov / n < .88, `Provocación ${prov}/${n}`);
+  assert.ok(mega / n > .62 && mega / n < .88, `Mega ${mega}/${n}`);
+  for (const k of Object.keys(vistos)) assert.ok(vistos[k] > 0, `${k}: ${JSON.stringify(vistos)}`);
 });

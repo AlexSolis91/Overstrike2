@@ -2,10 +2,12 @@ import { espacios } from '../reliquias.js';
 
 // Ficha oficial (2026-11-10, kit del usuario). Luke Skywalker, el Último Jedi (Star Wars). Tanque · Soporte: duplica su
 // Bloqueo (tope 50%) y al inicio de su turno elige una forma de combate (Djem So, Soresu o Ataru) que dura una ronda completa.
-// Cura, limpia y castiga por cada debuff limpiado. Su Over (Proyección Astral) lo vuelve inmune mientras tenga Provocación
-// y Mega Provocación, y da una forma al azar a cada aliado. Líder: Una Nueva Esperanza (+5% HP máx. por debuff recibido, sin tope).
+// Cura, limpia y castiga por cada debuff limpiado. Su Over (Proyección Astral) le da Provocación (inmune a ataques ST) y Mega
+// Provocación (inmune a AOE) y una forma al azar con un extra a cada aliado. Líder: Una Nueva Esperanza (+5% HP máx. por debuff recibido, sin tope).
 // Sim 2026-11-10 (IA con forma automática): 62.8% vs azar; 72.3% como líder. El usuario pidió no bajarlo sin preguntar.
 // 2026-11-11: las formas duran una ronda completa (antes se perdían si actuaba último): 68.4% vs azar; 74.9% como líder.
+// 2026-12-09 (usuario): Proyección Astral con 75% de cada Provocación; Provocación lo hace inmune a movimientos ST y Mega Provocación
+// a los AOE (golpes y sus debuffs); las formas que da suman extras: Djem So ataca, Soresu duplica Bloqueo, Ataru gana Anticipar.
 const UNA_RONDA = { dur: 1 };   // elegida en su turno: dura una ronda completa (hasta que elija otra forma o termine la ronda siguiente)
 const FORMAS = {
   djemSo: { nombre: 'Djem So', icono: '⚔️', desc: 'Letalidad y Frenesí',
@@ -40,7 +42,7 @@ export default {
     accion: { tipo: 'reducirCooldown', cantidad: 1, categorias: ['over'], a: 'propio' },
     formas: FORMAS,
     formaAuto: { herido: 'soresu', ataque: 'djemSo', normal: 'ataru' },
-    inmuneCon: ['taunt', 'megaTaunt'],
+    inmuneMovSegun: { taunt: 'st', megaTaunt: 'aoe' },   // Provocación: inmune a movimientos ST · Mega Provocación: a los AOE
   },
   movimientos: [
     {
@@ -58,11 +60,15 @@ export default {
     },
     {
       categoria: 'over', nombre: 'Proyección Astral', objetivo: 'propio', estilo: 'support', color: 0x22c55e, cd: 10,
-      desc: 'Gana Provocación y Mega Provocación (1 ronda). Mientras tenga ambas es inmune a todo daño y a los debuffs. Da a cada aliado una forma al azar: Djem So, Soresu o Ataru.',
+      desc: '75% de probabilidad de ganar Provocación y 75% de ganar Mega Provocación (1 ronda). Con Provocación es inmune al daño y a los debuffs de los movimientos ST (un solo golpe) de los enemigos; con Mega Provocación, a los de los movimientos AOE. Da a cada aliado una forma al azar: con Djem So usa al instante un ataque disponible al azar; con Soresu duplica su Bloqueo (1 ronda); con Ataru gana Anticipar (1 ronda).',
       efectos: [
-        { cuando: 'final', accion: { tipo: 'efecto', id: 'taunt', dur: 1, a: 'propio' } },
-        { cuando: 'final', accion: { tipo: 'efecto', id: 'megaTaunt', dur: 1, a: 'propio' } },
-        { cuando: 'final', accion: { tipo: 'formaAzar', a: 'todosAliados' } },
+        { cuando: 'final', accion: { tipo: 'efecto', id: 'taunt', dur: 1, prob: .75, a: 'propio' } },
+        { cuando: 'final', accion: { tipo: 'efecto', id: 'megaTaunt', dur: 1, prob: .75, a: 'propio' } },
+        { cuando: 'final', accion: { tipo: 'formaAzar', a: 'todosAliados', extras: {
+          djemSo: { tipo: 'usarMovimiento', categoria: 'disponible', ofensivo: true, gastaCooldown: true, despues: true, a: { azar: 1 } },
+          soresu: { tipo: 'marcar', marca: 'bloqueoDoble', dur: 1 },
+          ataru: { tipo: 'efecto', id: 'anticipar', dur: 1 },
+        } } },
       ],
     },
   ],

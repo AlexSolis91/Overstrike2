@@ -3,6 +3,12 @@
 // tipo: 'nuevo' (contenido nuevo), 'cambio' (reglas o balance), 'mejora' (interfaz / arreglos)
 export const NOVEDADES = [
   {
+    id: '2026-12-09', fecha: '9 de diciembre de 2026', titulo: 'Luke Skywalker: Proyección Astral',
+    cambios: [
+      { tipo: 'cambio', texto: '🟢 Proyección Astral (Over de Luke): 75% de probabilidad de ganar Provocación y 75% de ganar Mega Provocación. Con Provocación es inmune al daño y debuffs de los ataques de un solo golpe; con Mega Provocación, a los de área (el daño por turno sí le afecta). Las formas que da a sus aliados ahora suman un extra: Djem So ataca al instante, Soresu duplica el Bloqueo y Ataru gana Anticipar.' },
+    ],
+  },
+  {
     id: '2026-12-08', fecha: '8 de diciembre de 2026', titulo: 'Modo Práctica',
     cambios: [
       { tipo: 'nuevo', texto: '🎯 Nuevo modo Práctica (en lugar de Multijugador): arma tu equipo o carga uno guardado y pelea contra la defensa de Arena de un jugador al azar, controlada por la IA. Sirve para probar tus equipos: no da recompensas ni cuenta para la Arena ni las misiones.' },

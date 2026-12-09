@@ -106,6 +106,8 @@ export const EFECTOS = {
     desc: 'Postura activa de un ciclo (p. ej. los Seis Caminos de Pain): cambia al inicio de cada uno de sus turnos y le da un efecto distinto. No se puede disipar.' },
   expuesto: { nombre: 'Expuesto', icono: '🎯', color: 0xfca5a5, tipo: 'debuff', tags: ['Estadística'],
     desc: `Recibe +${p(DEBUFFS.expuesto)} de daño de golpes y daño por efecto (después de la Armadura).` },
+  bloqueoDoble: { nombre: 'Soresu Astral', icono: '🛡️', color: 0x60a5fa, tipo: 'marca', tags: ['Marca'], noDisipable: true,
+    desc: 'Forma Soresu dada por la Proyección Astral de Luke: duplica su Bloqueo (nunca pasa del 50%) mientras dure. No se disipa ni se limpia.' },
   rival:   { nombre: 'Rival', icono: '👑', color: 0xfbbf24, tipo: 'marca', tags: ['Marca'], noDisipable: true,
     desc: 'Marca de Vegeta: recibe más daño de él y cada movimiento que usa le da Orgullo. No es un debuff: no se limpia ni cuenta como debuff.' },
   marcaDemonio: { nombre: 'Marca del Demonio', icono: '😈', color: 0x7c3aed, tipo: 'marca', tags: ['Marca'], noDisipable: true, acumulaDano: true,
